@@ -1,0 +1,64 @@
+/*
+ * Tema visual del panel de administración.
+ * Todo vive bajo .admin-shell para no afectar la web pública. El modo oscuro
+ * se activa con data-admin-theme="dark" (lo pone AdminThemeContext) y
+ * re-mapea las utilidades grises de Tailwind que usan los paneles existentes.
+ */
+
+.admin-shell {
+  --a-bg: #f5f6f9;
+  --a-surface: #ffffff;
+  --a-surface-2: #eef1f6;
+  --a-line: #dfe3ec;
+  --a-fg: #16192a;
+  --a-muted: #5d6479;
+  --a-faint: #8a90a3;
+  --a-brand: #c41e2c;
+  --a-brand-soft: #fde8ea;
+  --a-navy: #1d2a55;
+  --a-chart: #1d2a55;
+  --a-navy-fg: #e8ecf7;
+  --a-navy-muted: #9ba6c9;
+  --a-ok: #17804a;
+  --a-ok-soft: #e1f4e9;
+  --a-warn: #a86200;
+  --a-warn-soft: #fdf0d9;
+  --a-bad: #b4232f;
+  --a-bad-soft: #fde4e6;
+  --a-info: #2a5bb8;
+  --a-info-soft: #e3ecfb;
+  --a-shadow: 0 1px 2px rgba(22, 25, 42, 0.06), 0 4px 14px rgba(22, 25, 42, 0.05);
+  --a-font-display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+  --a-font-body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  background: var(--a-bg);
+  color: var(--a-fg);
+  font-family: var(--a-font-body);
+  color-scheme: light;
+}
+
+.admin-shell[data-admin-theme='dark'] {
+  --a-bg: #0f1220;
+  --a-surface: #171b2d;
+  --a-surface-2: #1f2439;
+  --a-line: #2a3049;
+  --a-fg: #e9ebf3;
+  --a-muted: #a2a8bf;
+  --a-faint: #767d97;
+  --a-brand: #ff5a66;
+  --a-brand-soft: #3a1820;
+  --a-navy: #0b0e1a;
+  --a-chart: #7aa5ff;
+  --a-navy-fg: #e8ecf7;
+  --a-navy-muted: #8a95ba;
+  --a-ok: #4fcf86;
+  --a-ok-soft: #14321f;
+  --a-warn: #f0b042;
+  --a-warn-soft: #3a2a10;
+  --a-bad: #ff6b77;
+  --a-bad-soft: #3c1820;
+  --a-info: #7aa5ff;
+  --a-info-soft: #182746;
+  --a-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+}

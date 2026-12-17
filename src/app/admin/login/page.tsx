@@ -30,7 +30,9 @@ function AdminLoginForm() {
         return;
       }
       toast.success('Bienvenida al panel');
-      router.push(params.get('next') || '/admin');
+      // Solo rutas del panel: un enlace ajeno no puede mandar a otro sitio.
+      const next = params.get('next');
+      router.push(next?.startsWith('/admin') ? next : '/admin');
       router.refresh();
     } catch {
       toast.error('Error de conexión');

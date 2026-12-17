@@ -1,7 +1,6 @@
 import type { Prisma, Receipt } from '@prisma/client';
-import { round2 } from '@/lib/codes';
+import { convert, round2 } from '@/lib/codes';
 import { AppError, money } from './errors';
-import { convert } from './invoices';
 
 type Tx = Prisma.TransactionClient;
 export interface ApplicationInput { invoiceId?: string; installmentId?: string; amount: unknown }

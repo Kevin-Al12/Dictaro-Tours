@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { computeLine, sumLines, type TaxType } from '@/lib/invoiceMath';
-import { round2 } from '@/lib/codes';
+import { convert, round2 } from '@/lib/codes';
 import { AppError, money } from './errors';
 
 type Tx = Prisma.TransactionClient;
@@ -151,14 +151,11 @@ export async function voidInvoice(tx: Tx, companyId: string, id: string, reason:
   for (const m of await tx.bottleMovement.findMany({ where: { refId: id } })) {
     await tx.bottleMovement.create({ data: { companyId, clientId: m.clientId, delivered: -m.delivered, returned: -m.returned, note: 'Venta anulada', refId: id } });
   }
+  // La póliza o asesoría queda libre para volver a facturarse.
+  await tx.policy.updateMany({ where: { invoiceId: id }, data: { invoiceId: null } });
+  await tx.advisory.updateMany({ where: { invoiceId: id }, data: { invoiceId: null } });
   const invoice = await tx.invoice.update({
     where: { id }, data: { status: 'anulada', voidReason: reason, voidedAt: new Date(), amountPaid: 0 }, include: { client: true },
   });
   return { invoice, note };
-}
-
-/** Pasa un monto en la moneda del documento a la moneda del recibo. */
-export function convert(amount: number, docCurrency: string, receipt: { currency: string; exchangeRate: number }) {
-  if (docCurrency === receipt.currency) return amount;
-  return round2(docCurrency === 'DOP' ? amount / receipt.exchangeRate : amount * receipt.exchangeRate);
 }

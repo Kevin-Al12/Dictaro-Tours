@@ -6,15 +6,16 @@ import { addMonths } from '@/lib/loan';
 import { handle, ok } from '@/lib/services/errors';
 import { NOT_OPENING } from '@/lib/services/invoices';
 
-// Comisión = % del vendedor sobre la ganancia (sin impuestos) de sus facturas ya cobradas del mes.
+// Comisión = % del vendedor sobre la ganancia (sin impuestos) de las facturas que terminaron de cobrarse en el mes.
 export async function GET(req: NextRequest) {
   const auth = await requirePermission(req, 'reportes');
   if (!auth.ok) return auth.response;
   return handle(async () => {
     const raw = req.nextUrl.searchParams.get('month');
     const month = raw && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : drDay().slice(0, 7);
+    const from = drDayStart(`${month}-01`), to = drDayStart(addMonths(`${month}-01`, 1));
     const invoices = await prisma.invoice.findMany({
-      where: { companyId: auth.companyId, ...NOT_OPENING, kind: 'factura', status: 'pagada', issueDate: { gte: drDayStart(`${month}-01`), lt: drDayStart(addMonths(`${month}-01`, 1)) } },
+      where: { companyId: auth.companyId, ...NOT_OPENING, kind: 'factura', status: 'pagada', payments: { some: { receivedAt: { gte: from, lt: to } }, none: { receivedAt: { gte: to } } } },
       include: { items: true, createdBy: { select: { id: true, name: true, commissionPct: true } } },
     });
     const map = new Map<string, { name: string; pct: number; invoices: number; sold: number; profit: number }>();

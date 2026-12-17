@@ -18,3 +18,16 @@ export const parseDay = (v: unknown): Date | null => {
   const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T12:00:00-04:00` : v);
   return Number.isNaN(d.getTime()) ? null : d;
 };
+
+/** Pasa un monto de la moneda del documento a la moneda del recibo. */
+export function convert(amount: number, docCurrency: string, receipt: { currency: string; exchangeRate: number }) {
+  if (docCurrency === receipt.currency) return amount;
+  return round2(docCurrency === 'DOP' ? amount / receipt.exchangeRate : amount * receipt.exchangeRate);
+}
+
+/** Enlace de WhatsApp con el mensaje escrito. Los números de 10 dígitos son de RD o EE. UU. (+1). */
+export function waLink(phone: string | null | undefined, text?: string) {
+  const digits = phone?.replace(/\D/g, '') ?? '';
+  if (digits.length < 10) return null;
+  return `https://wa.me/${digits.length === 10 ? `1${digits}` : digits}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}

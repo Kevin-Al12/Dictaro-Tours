@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "probar": "node scripts/probar.mjs",
+    "datos:base": "node scripts/seed-base.mjs",
+    "datos:ejemplo": "node scripts/seed-demo.mjs",
+    "datos:borrar-ejemplo": "node scripts/seed-demo.mjs --borrar"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

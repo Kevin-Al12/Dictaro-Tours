@@ -4,6 +4,7 @@ Todo lo que se planificó y diseñó para el sistema nuevo, en un solo lugar. Lo
 
 | Carpeta | Archivo | Qué es |
 | --- | --- | --- |
+| — | [estado-del-sistema.md](estado-del-sistema.md) | **Empezar aquí:** qué está construido, cómo probarlo y qué falta |
 | `plan/` | [plan-trabajo-y-calendario.md](plan/plan-trabajo-y-calendario.md) | Plan Scrum: lo que hay que pedirle a la administradora, sprints semanales 0–13 (16-dic-2026 a 19-mar-2027), reuniones, definición de "terminado" y **Cuánto cobrar**. [Original](https://claude.ai/artifact/KSv2BdtBEKwEJyKR4ry5xD) |
 | `informes/` | [informe-completo-sistema.md](informes/informe-completo-sistema.md) | Informe completo del sistema actual (admin, web, portal, DGII, seguridad, automatización, flujo de WhatsApp, infraestructura) y plan por fases. [Original](https://claude.ai/artifact/SX3Bd3JQWyCrgq3RGnPTc8) |
 | `informes/` | [revision-seguridad-y-recomendaciones.md](informes/revision-seguridad-y-recomendaciones.md) | Revisión de seguridad del código (oct-2026) |

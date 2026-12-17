@@ -1,5 +1,6 @@
 'use client';
 
+import { adminFetch } from '@/lib/adminFetch';
 import { useCallback, useEffect, useState } from 'react';
 
 export function useAdminList<T>(endpoint: string, key: string) {
@@ -8,7 +9,7 @@ export function useAdminList<T>(endpoint: string, key: string) {
 
   const reload = useCallback(async () => {
     setLoading(true);
-    const res = await fetch(endpoint);
+    const res = await adminFetch(endpoint);
     const json = await res.json();
     setData(json[key] || []);
     setLoading(false);

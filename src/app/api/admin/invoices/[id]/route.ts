@@ -63,7 +63,11 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
   if (!auth.ok) return auth.response;
   return handle(async () => {
     await draft(params.id, auth.companyId);
-    await prisma.invoice.delete({ where: { id: params.id } });
+    await prisma.$transaction([
+      prisma.policy.updateMany({ where: { invoiceId: params.id }, data: { invoiceId: null } }),
+      prisma.advisory.updateMany({ where: { invoiceId: params.id }, data: { invoiceId: null } }),
+      prisma.invoice.delete({ where: { id: params.id } }),
+    ]);
     return ok({ success: true });
   });
 }

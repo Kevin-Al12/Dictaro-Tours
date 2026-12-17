@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   const companies = await prisma.company.findMany({
     where: { active: true },
     orderBy: { sort: 'asc' },
-    select: { id: true, name: true, kind: true, testMode: true },
+    select: { id: true, name: true, kind: true, testMode: true, legalName: true, rnc: true, address: true, phone: true, email: true, logoUrl: true, itbisRate: true, serviceRate: true },
   });
   return NextResponse.json({
     admin: { id: session.adminId, name: session.name, role: session.role },

@@ -15,3 +15,4 @@ dist/
 /prisma/*.db*
 /datos-importados/
 /storage/
+/.playwright-mcp/

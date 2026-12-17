@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import type { AdminContext } from '@/lib/adminRoles';
 import { logAudit } from '@/lib/audit';
 import { parseDay, round2 } from '@/lib/codes';
+import { can } from '@/lib/adminRoleConstants';
 import type { Resource } from '@/lib/resources';
 import { AppError, money } from './errors';
 
@@ -58,7 +59,8 @@ function clean(r: Resource, body: Record<string, unknown>, creating: boolean) {
 }
 
 /** Reglas propias de algunas secciones. */
-async function rules(name: string, data: Record<string, unknown>, companyId: string, current: Row | null) {
+async function rules(name: string, data: Record<string, unknown>, companyId: string, current: Row | null, role: string) {
+  if (data.status === 'anulado' && !can(role, 'anular')) throw new AppError('Tu rol no puede anular', 403);
   if (name === 'gastos') {
     const total = Number(data.total ?? current?.total ?? 0);
     const itbis = Number(data.itbis ?? current?.itbis ?? 0);
@@ -101,7 +103,7 @@ export async function saveRecord(req: NextRequest, r: Resource, name: string, au
   const current = id ? await delegate(r).findFirst({ where: { AND: [{ id }, scopeOf(r, name, auth.companyId)] } }) : null;
   if (id && !current) throw new AppError('Registro no encontrado', 404);
   const data = clean(r, body, !id);
-  await rules(name, data, auth.companyId, current);
+  await rules(name, data, auth.companyId, current, auth.session.role);
   if (!id && r.companyScoped !== false) data.companyId = auth.companyId;
   if (!id && name === 'gastos') data.createdBy = auth.session.name;
   try {

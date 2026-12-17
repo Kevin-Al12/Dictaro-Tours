@@ -2,6 +2,7 @@
 // reservas, cotizaciones, facturas, pagos, usuarios y bitácora.
 //
 // Uso:
+// Corre primero:  node scripts/seed-base.mjs
 //   node scripts/seed-demo.mjs           → carga los datos de ejemplo
 //   node scripts/seed-demo.mjs --borrar  → borra solo los datos de ejemplo
 //
@@ -27,19 +28,26 @@ const dayKey = (n) => {
 };
 const round = (n) => Math.round(n * 100) / 100;
 
+// Borra lo de ejemplo y también lo que se haya probado con los clientes de ejemplo.
 async function borrar() {
   const demo = { startsWith: 'demo-' };
-  await prisma.payment.deleteMany({ where: { id: demo } });
-  await prisma.invoiceItem.deleteMany({ where: { invoiceId: demo } });
-  await prisma.invoice.deleteMany({ where: { id: demo } });
-  await prisma.quoteItem.deleteMany({ where: { quoteId: demo } });
-  await prisma.quote.deleteMany({ where: { id: demo } });
-  await prisma.booking.deleteMany({ where: { id: demo } });
-  await prisma.client.deleteMany({ where: { id: demo } });
-  await prisma.product.deleteMany({ where: { id: demo } });
-  await prisma.destination.deleteMany({ where: { id: demo } });
-  await prisma.auditLog.deleteMany({ where: { id: demo } });
-  await prisma.adminUser.deleteMany({ where: { id: demo } });
+  const real = await prisma.invoice.count({ where: { clientId: demo, isTest: false, ncfNumber: { not: null } } });
+  if (real) throw new Error(`Hay ${real} facturas con NCF real a nombre de clientes de ejemplo. Revísalas antes de borrar.`);
+  const own = { OR: [{ id: demo }, { clientId: demo }] };
+  const lots = { lot: { id: demo } };
+  await prisma.$transaction([
+    prisma.receiptApplication.deleteMany({ where: { OR: [{ receipt: { clientId: demo } }, { invoice: { clientId: demo } }, { installment: { contract: { OR: [{ clientId: demo }, lots] } } }] } }),
+    prisma.payment.deleteMany({ where: { OR: [{ id: demo }, { invoice: { clientId: demo } }] } }),
+    prisma.receipt.deleteMany({ where: own }),
+    prisma.contract.deleteMany({ where: { OR: [{ clientId: demo }, lots] } }),
+    prisma.policy.deleteMany({ where: own }), prisma.advisory.deleteMany({ where: own }), prisma.clientDocument.deleteMany({ where: own }),
+    prisma.bottleMovement.deleteMany({ where: own }), prisma.waterCustomer.deleteMany({ where: own }), prisma.stockMovement.deleteMany({ where: { productId: demo } }),
+    prisma.invoice.updateMany({ where: { clientId: demo }, data: { relatedInvoiceId: null } }),
+    prisma.invoice.deleteMany({ where: own }), prisma.quote.deleteMany({ where: own }), prisma.booking.deleteMany({ where: own }),
+    prisma.invoiceItem.updateMany({ where: { productId: demo }, data: { productId: null } }), prisma.quoteItem.updateMany({ where: { productId: demo }, data: { productId: null } }),
+    prisma.lot.deleteMany({ where: { id: demo } }), prisma.project.deleteMany({ where: { id: demo } }), prisma.waterRoute.deleteMany({ where: { id: demo } }),
+    ...['prospect', 'insurancePlan', 'visaForm', 'expense', 'client', 'product', 'destination', 'auditLog', 'adminUser'].map((m) => prisma[m].deleteMany({ where: { id: demo } })),
+  ]);
 }
 
 // ── Catálogo ──
@@ -58,6 +66,8 @@ const PRODUCTS = [
   ['demo-p12', 'EJ-S002', 'Asesoría y cita consular (visa)', 'Servicio', 4500, 0],
   ['demo-p13', 'EJ-G001', 'Seguro de viaje internacional (por persona)', 'Seguro', 3200, 2400],
 ];
+// Propuesta para el ejemplo: ITBIS solo sobre el servicio de la agencia. La regla real la confirma el contador.
+const taxOf = (category) => (category === 'Servicio' ? 'gravado' : 'exento');
 const P = Object.fromEntries(PRODUCTS.map(([id, code, description, category, price, cost]) => [id, { id, code, description, category, price, cost }]));
 
 const IMG = (id) => `https://images.unsplash.com/${id}?w=1200&q=80`;
@@ -84,6 +94,26 @@ const CLIENTS = [
   ['demo-c10', 'Héctor Santana', '829-555-0177', 'hector.santana@ejemplo.do', '402-5555555-5', null, null],
 ];
 
+async function recibo({ invoiceId, installmentId, method, ...data }) {
+  const last = await prisma.receipt.aggregate({ _max: { number: true }, where: { companyId: data.companyId } });
+  await prisma.receipt.create({ data: { ...data, number: (last._max.number ?? 0) + 1, applied: data.total, applications: { create: { invoiceId, installmentId, amount: data.total } } } });
+  if (invoiceId) await prisma.payment.create({ data: { id: `${data.id}-p`, invoiceId, amount: data.total, method, reference: data.reference, receivedAt: data.date, receivedById: data.createdById, receiptId: data.id } });
+}
+
+// Contrato de ejemplo: separación de 50,000, sin interés, empezó hace `ago` meses y se han pagado `paid` cuotas.
+async function contrato(id, clientId, lotId, price, count, ago, paid) {
+  const monthly = round((price - 50000) / count);
+  const month = (n) => { const d = daysFromNow(0, 12); d.setMonth(d.getMonth() - ago + n); return d; };
+  const last = await prisma.contract.aggregate({ _max: { number: true }, where: { companyId: 'bienes-raices' } });
+  await prisma.contract.create({ data: { id, number: (last._max.number ?? 0) + 1, date: month(0), clientId, lotId, seller: 'Ramón Castillo', price, separation: 50000, downPayment: 50000, financed: price - 50000, installmentsNo: count, monthlyPayment: monthly, lateFeePct: 0.05, graceDays: 5, notes: 'Contrato de ejemplo' } });
+  for (let n = 0; n <= count; n++) {
+    const amount = n === 0 ? 50000 : n === count ? round(price - 50000 - monthly * (count - 1)) : monthly;
+    const done = n <= paid;
+    await prisma.installment.create({ data: { id: `${id}-q${n}`, contractId: id, number: n + 1, kind: n === 0 ? 'separacion' : 'cuota', dueDate: month(n), capital: amount, amount, paid: done ? amount : 0 } });
+    if (done) await recibo({ id: `${id}-r${n}`, companyId: 'bienes-raices', clientId, concept: n ? 'Cuota' : 'Separación', date: month(n), cash: amount, total: amount, installmentId: `${id}-q${n}` });
+  }
+}
+
 async function cargar() {
   const owner = await prisma.adminUser.findFirst({ where: { role: 'owner' }, orderBy: { createdAt: 'asc' } });
   const unusable = await bcrypt.hash(randomBytes(24).toString('hex'), 10); // nadie puede entrar con estas cuentas de ejemplo
@@ -93,7 +123,7 @@ async function cargar() {
 
   for (const p of PRODUCTS) {
     const [id, code, description, category, price, cost] = p;
-    await prisma.product.create({ data: { id, code, description, category, price, cost } });
+    await prisma.product.create({ data: { id, code, description, category, price, cost, taxType: taxOf(category) } });
   }
 
   for (const d of DESTINATIONS) {
@@ -203,9 +233,9 @@ async function cargar() {
   for (const [n, [id, cid, quoteId, status, issuedAgo, dueIn, items, payments]] of INVOICES.entries()) {
     const lines = items.map(([pid, qty], i) => {
       const p = P[pid];
-      const rate = p.category === 'Servicio' ? ITBIS : 0; // ITBIS solo sobre el servicio de la agencia (ejemplo)
+      const rate = taxOf(p.category) === 'gravado' ? ITBIS : 0;
       const gross = p.price * qty;
-      return { id: `${id}-i${i}`, description: p.description, unitPrice: p.price, unitCost: p.cost, quantity: qty, itbisRate: rate, subtotal: round(rate ? gross / (1 + rate) : gross), productId: p.id, gross };
+      return { id: `${id}-i${i}`, description: p.description, unitPrice: p.price, unitCost: p.cost, quantity: qty, taxType: taxOf(p.category), itbisRate: rate, itbis: round(rate ? gross - gross / (1 + rate) : 0), subtotal: round(rate ? gross / (1 + rate) : gross), productId: p.id, gross };
     });
     const total = lines.reduce((s, l) => s + l.gross, 0);
     const subtotal = round(lines.reduce((s, l) => s + l.subtotal, 0));
@@ -214,6 +244,8 @@ async function cargar() {
       data: {
         id, number: invoiceNo++, status, clientId: cid, quoteId,
         issueDate: daysFromNow(-issuedAgo), dueDate: daysFromNow(dueIn),
+        docType: 'INT', isTest: true,
+        taxed: round(lines.filter((l) => l.itbisRate).reduce((s, l) => s + l.subtotal, 0)), exempt: round(lines.filter((l) => !l.itbisRate).reduce((s, l) => s + l.subtotal, 0)),
         subtotal, itbis: round(total - subtotal), total, amountPaid: paid,
         createdById: sellers[n % sellers.length],
         voidReason: status === 'anulada' ? 'El cliente canceló el viaje (ejemplo)' : null,
@@ -222,11 +254,33 @@ async function cargar() {
       },
     });
     for (const [i, [amount, ago, method]] of payments.entries()) {
-      await prisma.payment.create({
-        data: { id: `${id}-pay${i}`, invoiceId: id, amount, method, reference: method === 'transferencia' ? `BHD-${4410 + i + n * 7}` : null, receivedAt: daysFromNow(-ago), receivedById: sellers[(n + i) % sellers.length] },
-      });
+      const key = { efectivo: 'cash', transferencia: 'transfer', tarjeta: 'card', cheque: 'check' }[method];
+      const reference = method === 'transferencia' ? `BHD-${4410 + i + n * 7}` : null;
+      await recibo({ id: `demo-r-${id.slice(5)}-${i}`, companyId: 'agencia', clientId: cid, concept: 'Pago de viaje', date: daysFromNow(-ago), [key]: amount, total: amount, reference, createdById: sellers[(n + i) % sellers.length], invoiceId: id, method });
     }
   }
+
+  // ── Seguros y asesorías ──
+  await prisma.insurancePlan.create({ data: { id: 'demo-ip1', name: 'Plan de ejemplo', insurer: 'Aseguradora de ejemplo', coverage: 'Hasta US$50,000', price: 3200, cost: 2400 } });
+  await prisma.policy.create({ data: { id: 'demo-po1', clientId: 'demo-c05', planId: 'demo-ip1', policyNo: 'EJ-0001', startDate: daysFromNow(12), endDate: daysFromNow(18), destination: 'México', travelers: 'Luisa Fernández', premium: 6400, cost: 4800, status: 'activa' } });
+  await prisma.advisory.create({ data: { id: 'demo-ad1', clientId: 'demo-c06', service: 'Visa de turismo EE. UU.', appointmentAt: daysFromNow(1, 10), vacDate: daysFromNow(9), consulateDate: daysFromNow(10), amount: 4500, status: 'confirmada' } });
+
+  // ── Bienes raíces ── proyecto inventado: no toca los solares reales.
+  await prisma.project.create({ data: { id: 'demo-pr1', companyId: 'bienes-raices', code: 'EJ01', name: 'PROYECTO DE EJEMPLO' } });
+  for (const [id, code, price, status] of [['demo-s1', '1 A', 650000, 'vendido'], ['demo-s2', '2 A', 720000, 'vendido'], ['demo-s3', '3 A', 690000, 'disponible'], ['demo-s4', '4 A', 690000, 'disponible']]) {
+    await prisma.lot.create({ data: { id, companyId: 'bienes-raices', projectId: 'demo-pr1', code, block: 'A', area: 250, price, status } });
+  }
+  await contrato('demo-k1', 'demo-c08', 'demo-s1', 650000, 36, 5, 4); // al día
+  await contrato('demo-k2', 'demo-c10', 'demo-s2', 720000, 48, 6, 2); // con atraso
+  await prisma.prospect.create({ data: { id: 'demo-ps1', name: 'Prospecto de ejemplo', phone: '809-555-0111', interest: 'Solar de esquina', stage: 'visita', seller: 'Ramón Castillo', nextDate: daysFromNow(2) } });
+
+  // ── Agua ──
+  await prisma.product.create({ data: { id: 'demo-ag1', companyId: 'agua', code: 'EJ-AG', description: 'Botellón de ejemplo', category: 'Agua', price: 60, cost: 22, trackStock: true } });
+  await prisma.stockMovement.create({ data: { productId: 'demo-ag1', type: 'produccion', quantity: 120, note: 'Ejemplo', createdBy: 'Mariela Santos' } });
+  await prisma.waterRoute.create({ data: { id: 'demo-rt1', name: 'Ruta de ejemplo', day: 'Martes', driver: 'Chofer de ejemplo' } });
+  await prisma.waterCustomer.create({ data: { clientId: 'demo-c03', routeId: 'demo-rt1', address: 'Colegio San Judas', frequency: 'Semanal' } });
+  await prisma.bottleMovement.create({ data: { companyId: 'agua', clientId: 'demo-c03', delivered: 10, returned: 4 } });
+  await prisma.expense.create({ data: { id: 'demo-g1', companyId: 'agencia', number: 1, concept: 'Papelería (ejemplo)', kind: 'compra', category: '02', supplierName: 'Librería de ejemplo', subtotal: 1500, itbis: 270, total: 1770, createdBy: 'Mariela Santos' } });
 
   // ── Bitácora ──
   const LOG = [
@@ -255,7 +309,7 @@ try {
       console.log('Los datos de ejemplo ya estaban cargados. Para recargarlos: node scripts/seed-demo.mjs --borrar y luego otra vez sin --borrar.');
     } else {
       await cargar();
-      console.log('Listo — datos de ejemplo cargados: 10 clientes, 6 destinos, 13 productos, 10 reservas, 13 cotizaciones, 12 facturas, 2 usuarios y la bitácora.');
+      console.log('Listo — datos de ejemplo cargados: 10 clientes, 6 destinos, 13 productos, 10 reservas, 13 cotizaciones, 12 facturas con sus recibos, 2 contratos de solares, un botellón de ejemplo y la bitácora.');
     }
   }
 } finally {

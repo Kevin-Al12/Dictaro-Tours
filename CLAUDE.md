@@ -14,9 +14,16 @@ Stack: Next.js 14 (App Router) + Prisma + SQLite (`prisma/schema.prisma`), Tailw
 ```bash
 npm run dev                        # servidor local
 node scripts/create-admin.mjs      # crear usuario admin
+npm run datos:base                 # empresas, NCF, proyectos, solares y pendientes (correr primero)
 node scripts/seed-demo.mjs         # datos de ejemplo
 node scripts/seed-demo.mjs --borrar  # borrar datos de ejemplo ANTES de cargar datos reales
 ```
+
+```bash
+npm run build && npm run probar    # prueba los flujos contra una copia de la base
+```
+
+El sistema multiempresa ya está construido en la rama `sistema-multiempresa`: qué hay, qué falta y cómo está organizado en [`docs/estado-del-sistema.md`](docs/estado-del-sistema.md).
 
 ## El objetivo ahora
 

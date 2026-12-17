@@ -1,0 +1,13 @@
+/* Impresión de facturas, recibos, contratos y estados de cuenta. */
+.admin-watermark { position: relative; }
+.admin-watermark::after {
+  content: attr(data-watermark);
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font: 700 clamp(26px, 6vw, 58px) var(--a-font-display); color: var(--a-bad); opacity: 0.1; transform: rotate(-18deg); text-align: center;
+}
+@media print {
+  @page { margin: 14mm; }
+  .admin-shell { background: #fff !important; }
+  .admin-card { box-shadow: none; border-color: #ddd; }
+  .admin-table tr { break-inside: avoid; }
+}

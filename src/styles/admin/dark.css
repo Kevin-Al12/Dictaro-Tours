@@ -1,0 +1,47 @@
+/* ── Modo oscuro para los paneles existentes (utilidades de Tailwind) ── */
+.admin-shell[data-admin-theme='dark'] .bg-white { background-color: var(--a-surface); }
+.admin-shell[data-admin-theme='dark'] .bg-gray-50 { background-color: var(--a-surface-2); }
+.admin-shell[data-admin-theme='dark'] .bg-gray-100 { background-color: var(--a-surface-2); }
+.admin-shell[data-admin-theme='dark'] .text-gray-900 { color: var(--a-fg); }
+.admin-shell[data-admin-theme='dark'] .text-gray-700,
+.admin-shell[data-admin-theme='dark'] .text-gray-600 { color: #c9cde0; }
+.admin-shell[data-admin-theme='dark'] .text-gray-500 { color: var(--a-muted); }
+.admin-shell[data-admin-theme='dark'] .text-gray-400,
+.admin-shell[data-admin-theme='dark'] .text-gray-300 { color: var(--a-faint); }
+.admin-shell[data-admin-theme='dark'] .border-gray-100,
+.admin-shell[data-admin-theme='dark'] .border-gray-200 { border-color: var(--a-line); }
+.admin-shell[data-admin-theme='dark'] .divide-gray-50 > * + *,
+.admin-shell[data-admin-theme='dark'] .divide-gray-100 > * + *,
+.admin-shell[data-admin-theme='dark'] .divide-gray-200 > * + * { border-color: var(--a-line); }
+.admin-shell[data-admin-theme='dark'] .hover\:bg-gray-50:hover,
+.admin-shell[data-admin-theme='dark'] .hover\:bg-gray-100:hover { background-color: #262c45; }
+.admin-shell[data-admin-theme='dark'] .hover\:text-gray-900:hover,
+.admin-shell[data-admin-theme='dark'] .hover\:text-gray-600:hover { color: var(--a-fg); }
+
+.admin-shell[data-admin-theme='dark'] .bg-green-100 { background-color: var(--a-ok-soft); }
+.admin-shell[data-admin-theme='dark'] .text-green-700 { color: var(--a-ok); }
+.admin-shell[data-admin-theme='dark'] .bg-yellow-100 { background-color: var(--a-warn-soft); }
+.admin-shell[data-admin-theme='dark'] .text-yellow-700 { color: var(--a-warn); }
+.admin-shell[data-admin-theme='dark'] .bg-red-100,
+.admin-shell[data-admin-theme='dark'] .bg-red-50 { background-color: var(--a-bad-soft); }
+.admin-shell[data-admin-theme='dark'] .text-red-700,
+.admin-shell[data-admin-theme='dark'] .text-red-600 { color: var(--a-bad); }
+.admin-shell[data-admin-theme='dark'] .bg-amber-50 { background-color: var(--a-warn-soft); }
+.admin-shell[data-admin-theme='dark'] .text-amber-700 { color: var(--a-warn); }
+.admin-shell[data-admin-theme='dark'] .border-amber-200 { border-color: #5a4318; }
+.admin-shell[data-admin-theme='dark'] .border-red-200 { border-color: #5c2530; }
+.admin-shell[data-admin-theme='dark'] .text-green-600 { color: var(--a-ok); }
+.admin-shell[data-admin-theme='dark'] .bg-blue-100,
+.admin-shell[data-admin-theme='dark'] .bg-blue-50 { background-color: var(--a-info-soft); }
+.admin-shell[data-admin-theme='dark'] .text-blue-700,
+.admin-shell[data-admin-theme='dark'] .text-blue-600 { color: var(--a-info); }
+
+.admin-shell[data-admin-theme='dark'] input:not([type='checkbox']):not([type='radio']):not(.admin-input),
+.admin-shell[data-admin-theme='dark'] select:not(.admin-input):not(.admin-pill),
+.admin-shell[data-admin-theme='dark'] textarea:not(.admin-input) {
+  background-color: var(--a-surface-2);
+  color: var(--a-fg);
+  border-color: var(--a-line);
+}
+.admin-shell[data-admin-theme='dark'] input::placeholder,
+.admin-shell[data-admin-theme='dark'] textarea::placeholder { color: var(--a-faint); }

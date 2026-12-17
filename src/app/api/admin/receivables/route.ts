@@ -40,6 +40,7 @@ export async function GET(req: NextRequest) {
         code: inv.code,
         clientId: inv.clientId,
         clientName: inv.client.name,
+        clientPhone: inv.client.phone,
         total: inv.total,
         amountPaid: inv.amountPaid,
         balance,
