@@ -1,0 +1,557 @@
+<title>D'Itaros Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: sidebar fija estilo "panel de agencia" + área de trabajo; inicio orientado a "lo que toca hoy", no a tablas. */
+:root{
+  --bg:#f5f6f9; --surface:#ffffff; --surface-2:#eef1f6; --line:#dfe3ec;
+  --fg:#16192a; --muted:#5d6479; --faint:#8a90a3;
+  --brand:#c41e2c; --brand-soft:#fde8ea; --navy:#1d2a55; --navy-fg:#e8ecf7; --navy-muted:#9ba6c9;
+  --ok:#17804a; --ok-soft:#e1f4e9; --warn:#a86200; --warn-soft:#fdf0d9; --bad:#b4232f; --bad-soft:#fde4e6; --info:#2a5bb8; --info-soft:#e3ecfb;
+  --f-display:"Bricolage Grotesque", "Figtree", system-ui, sans-serif;
+  --f-body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+  --r:10px; --shadow:0 1px 2px rgba(22,25,42,.06),0 4px 14px rgba(22,25,42,.05);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1220; --surface:#171b2d; --surface-2:#1f2439; --line:#2a3049;
+  --fg:#e9ebf3; --muted:#a2a8bf; --faint:#767d97;
+  --brand:#ff5a66; --brand-soft:#3a1820; --navy:#0b0e1a; --navy-fg:#e8ecf7; --navy-muted:#8a95ba;
+  --ok:#4fcf86; --ok-soft:#14321f; --warn:#f0b042; --warn-soft:#3a2a10; --bad:#ff6b77; --bad-soft:#3c1820; --info:#7aa5ff; --info-soft:#182746;
+  --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0f1220; --surface:#171b2d; --surface-2:#1f2439; --line:#2a3049;
+  --fg:#e9ebf3; --muted:#a2a8bf; --faint:#767d97;
+  --brand:#ff5a66; --brand-soft:#3a1820; --navy:#0b0e1a; --navy-fg:#e8ecf7; --navy-muted:#8a95ba;
+  --ok:#4fcf86; --ok-soft:#14321f; --warn:#f0b042; --warn-soft:#3a2a10; --bad:#ff6b77; --bad-soft:#3c1820; --info:#7aa5ff; --info-soft:#182746;
+  --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark }
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--f-mono);font-size:12px}
+
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100%}
+/* Sidebar */
+.side{background:var(--navy);color:var(--navy-fg);padding:18px 12px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{display:flex;align-items:center;gap:10px;padding:4px 8px}
+.logo-mark{width:34px;height:34px;border-radius:9px;background:#c41e2c;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;color:#fff;font-size:19px}
+.logo b{font-family:var(--f-display);font-size:16px;display:block;line-height:1.1}
+.logo small{color:var(--navy-muted);font-size:11px}
+.nav-group{display:flex;flex-direction:column;gap:2px}
+.nav-label{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--navy-muted);padding:0 10px 4px}
+.nav-btn{display:flex;align-items:center;gap:10px;background:none;border:0;padding:8px 10px;border-radius:8px;text-align:left;color:var(--navy-fg);opacity:.82}
+.nav-btn:hover{background:rgba(255,255,255,.06);opacity:1}
+.nav-btn[aria-current="page"]{background:rgba(255,255,255,.11);opacity:1;font-weight:600}
+.nav-btn svg{width:17px;height:17px;flex:none}
+.nav-btn .count{margin-left:auto;font-size:11px;background:#c41e2c;color:#fff;border-radius:99px;padding:0 7px}
+.side-foot{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-top:1px solid rgba(255,255,255,.08)}
+.avatar{width:32px;height:32px;border-radius:50%;background:#3f66a9;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff;flex:none}
+.side-foot small{display:block;color:var(--navy-muted);font-size:11px}
+
+/* Main */
+.main{min-width:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:12px;padding:14px 28px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:5}
+.menu-btn{display:none;background:none;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.search{flex:1;max-width:460px;display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:7px 12px;color:var(--faint);text-align:left}
+.search kbd{margin-left:auto;font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border-radius:5px;padding:0 5px;background:var(--surface)}
+.top-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.small{padding:4px 9px;font-size:12px}
+.theme-sw{display:inline-flex;border:1px solid var(--line);background:var(--surface-2);border-radius:9px;padding:3px;gap:2px}
+.theme-sw button{border:0;background:none;border-radius:7px;padding:4px 10px;font-size:12.5px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.theme-sw button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
+@media (max-width:760px){.theme-sw .t-lbl{display:none}}
+
+.content{padding:24px 28px 48px;display:flex;flex-direction:column;gap:22px;max-width:1280px;width:100%}
+.page-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.page-head h1{font-family:var(--f-display);font-size:28px;font-weight:700;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.page-head p{margin:2px 0 0;color:var(--muted)}
+.page-head .actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-width:0}
+.card-h{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.card-h h2{font-size:14.5px;margin:0;font-weight:700}
+.card-h .link{margin-left:auto;color:var(--info);background:none;border:0;font-size:12.5px;font-weight:600}
+.card-b{padding:14px 16px}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi{padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.kpi .lbl{font-size:12px;color:var(--muted);font-weight:600}
+.kpi .val{font-family:var(--f-display);font-size:24px;font-weight:700;letter-spacing:-.01em}
+.kpi .val small{font-size:13px;font-weight:500;color:var(--muted);font-family:var(--f-body)}
+.delta{font-size:12px;font-weight:600}
+.delta.up{color:var(--ok)} .delta.down{color:var(--bad)}
+.spark{height:30px;width:100%}
+
+.grid-2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+.grid-2 > *, .grid-even > *{min-width:0}
+.grid-even{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+
+/* Agenda de hoy */
+.today{display:flex;flex-direction:column}
+.task{display:grid;grid-template-columns:4px 1fr auto;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);align-items:center}
+.task:last-child{border-bottom:0}
+.task .stripe{align-self:stretch;border-radius:4px}
+.task b{display:block;font-weight:600}
+.task small{color:var(--muted)}
+.stripe.bad{background:var(--bad)} .stripe.warn{background:var(--warn)} .stripe.info{background:var(--info)} .stripe.ok{background:var(--ok)}
+
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:99px;padding:2px 9px;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.info{background:var(--info-soft);color:var(--info)}
+.pill.mute{background:var(--surface-2);color:var(--muted)}
+
+/* Flujo */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stage{background:var(--surface-2);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.stage-h{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:13px}
+.stage-h span{color:var(--muted);font-weight:500;font-size:12px}
+.deal{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.deal b{font-size:13px}
+.deal small{color:var(--muted);font-size:12px}
+.deal .row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+
+/* Tablas */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:600;text-align:left;padding:10px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--surface-2)}
+td.r,th.r{text-align:right}
+.who{display:flex;align-items:center;gap:9px}
+.who .avatar{width:28px;height:28px;font-size:11px}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 16px;overflow-x:auto}
+.tab{background:none;border:0;padding:10px 10px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--brand)}
+
+/* Ficha cliente */
+.profile{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px}
+.prof-card{padding:20px;display:flex;flex-direction:column;gap:14px}
+.prof-top{display:flex;gap:12px;align-items:center}
+.prof-top .avatar{width:52px;height:52px;font-size:18px}
+.prof-top h2{margin:0;font-family:var(--f-display);font-size:20px}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;margin:0}
+.dl dt{color:var(--muted)} .dl dd{margin:0;text-align:right}
+.balance{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;font-weight:600}
+.timeline{display:flex;flex-direction:column}
+.tl{display:grid;grid-template-columns:92px 1fr;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.tl:last-child{border-bottom:0}
+.tl time{color:var(--faint);font-size:12px}
+
+/* Calendario */
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line)}
+.cal .dh{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);padding:8px;border-bottom:1px solid var(--line);font-weight:600}
+.day{min-height:96px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.day:nth-child(7n){border-right:0}
+.day .d{font-size:12px;color:var(--muted);font-weight:600}
+.day.out .d{color:var(--line)}
+.day.today .d{background:var(--brand);color:#fff;border-radius:99px;width:22px;height:22px;display:grid;place-items:center}
+.ev{font-size:11px;border-radius:5px;padding:2px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ev.ok{background:var(--ok-soft);color:var(--ok)} .ev.info{background:var(--info-soft);color:var(--info)}
+.ev.warn{background:var(--warn-soft);color:var(--warn)} .ev.bad{background:var(--bad-soft);color:var(--bad)} .ev.mute{background:var(--surface-2);color:var(--muted)}
+
+/* DGII */
+.dgii{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.form{padding:16px;display:flex;flex-direction:column;gap:8px}
+.form .code{font-family:var(--f-display);font-size:22px;font-weight:700}
+.form p{margin:0;color:var(--muted);font-size:13px}
+.form .row{display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;flex-wrap:wrap}
+.notice{display:flex;gap:12px;padding:14px 16px;border-radius:var(--r);background:var(--info-soft);color:var(--fg);border:1px solid var(--line)}
+.notice b{color:var(--info)}
+
+/* Factura preview */
+.invoice{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px}
+.inv-doc{padding:26px;display:flex;flex-direction:column;gap:18px}
+.inv-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.inv-head h2{margin:0;font-family:var(--f-display);font-size:22px}
+.inv-meta{text-align:right;font-size:12.5px;color:var(--muted)}
+.inv-meta b{color:var(--fg);font-family:var(--f-mono);font-size:13px}
+.totals{margin-left:auto;width:min(100%,260px);display:grid;grid-template-columns:1fr auto;gap:6px;font-size:13px}
+.totals .grand{font-weight:700;font-size:16px;border-top:1px solid var(--line);padding-top:8px}
+.qr{width:74px;height:74px;border-radius:6px;background:
+  repeating-linear-gradient(90deg,var(--fg) 0 4px,transparent 4px 9px),
+  repeating-linear-gradient(0deg,var(--fg) 0 5px,transparent 5px 8px);opacity:.85;flex:none}
+.steps{display:flex;flex-direction:column;gap:0;padding:6px 16px 14px}
+.step{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:8px 0;position:relative}
+.step .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);background:var(--surface);margin-top:2px;display:grid;place-items:center;font-size:10px;color:#fff}
+.step.done .dot{background:var(--ok);border-color:var(--ok)}
+.step.now .dot{border-color:var(--brand)}
+.step small{display:block;color:var(--muted);font-size:12px}
+
+/* Paleta de comandos */
+.palette-bg{position:fixed;inset:0;background:rgba(10,12,22,.45);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;z-index:30}
+.palette{width:min(560px,100%);background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
+.palette input{width:100%;border:0;border-bottom:1px solid var(--line);padding:14px 16px;font:inherit;font-size:15px;background:transparent;color:var(--fg);outline:none}
+.pal-list{max-height:340px;overflow:auto;padding:6px}
+.pal-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;width:100%;background:none;border:0;text-align:left}
+.pal-item:hover,.pal-item.sel{background:var(--surface-2)}
+.pal-item small{margin-left:auto;color:var(--faint);font-size:11.5px}
+.pal-sec{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);padding:8px 10px 4px}
+
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:9px;font-weight:600;font-size:13px;z-index:40;box-shadow:var(--shadow)}
+.demo-tag{font-size:11px;color:var(--faint)}
+
+@media (max-width:1080px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid-2,.grid-even,.profile,.invoice{grid-template-columns:minmax(0,1fr)}
+  .flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dgii{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:fixed;left:0;top:0;bottom:0;width:250px;z-index:20;transform:translateX(-100%);transition:transform .2s ease;padding-top:calc(18px + env(safe-area-inset-top,0px))}
+  .side.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.4)}
+  .menu-btn{display:inline-flex}
+  .top{padding:10px 16px;top:env(safe-area-inset-top,0px)}
+  .search kbd,.top-actions .btn span.lbl{display:none}
+  .content{padding:18px 16px 40px}
+  .flow{grid-template-columns:minmax(0,1fr)}
+  .day{min-height:64px;padding:4px}
+  .ev{font-size:0;height:6px;padding:0}
+  .page-head h1{font-size:23px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="app">
+  <aside class="side" id="side" aria-label="Menú principal">
+    <div class="logo"><div class="logo-mark">D'</div><div><b>D'Itaros Tours</b><small>Panel de la agencia</small></div></div>
+    <nav class="nav-group" id="nav"></nav>
+    <div class="side-foot"><div class="avatar">DA</div><div><b style="font-size:13px">D. Alcántara</b><small>Administradora · 2FA activo</small></div></div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <button class="menu-btn" id="menuBtn" aria-label="Abrir menú">☰</button>
+      <button class="search" id="searchBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Buscar cliente, factura, localizador…<kbd>Ctrl K</kbd></button>
+      <div class="top-actions">
+        <button class="btn primary" data-go="nueva"><span>＋</span><span class="lbl">Nueva cotización</span></button>
+      </div>
+    </header>
+    <main class="content" id="view"></main>
+  </div>
+</div>
+<div id="paletteRoot" hidden></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const I = {
+  home:'<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  flow:'<path d="M4 6h10M4 12h16M4 18h7"/>',
+  doc:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  ticket:'<path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.7-5 7-5s6.2 1.5 7 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.4 2.2 4 5"/>',
+  box:'<path d="M3 7 12 3l9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  gov:'<path d="M3 9 12 4l9 5M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
+};
+const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+
+const NAV = [
+  {sec:'Día a día', items:[['inicio','Inicio','home'],['ventas','Ventas','flow',7],['calendario','Calendario','cal']]},
+  {sec:'Dinero', items:[['facturas','Facturas','doc'],['cobros','Cobros','cash',4],['vouchers','Vouchers','ticket']]},
+  {sec:'Catálogo', items:[['clientes','Clientes','users'],['productos','Productos y servicios','box']]},
+  {sec:'Control', items:[['reportes','Reportes','chart'],['dgii','Impuestos DGII','gov'],['ajustes','Configuración','gear']]},
+];
+
+const RD = n => 'RD$ ' + n.toLocaleString('es-DO',{minimumFractionDigits:0,maximumFractionDigits:0});
+const ini = s => s.split(' ').map(w=>w[0]).slice(0,2).join('');
+const AV_COLORS=['#3f66a9','#c41e2c','#17804a','#a86200','#6b4fbf','#0f7c8c'];
+const av = s => `<div class="avatar" style="background:${AV_COLORS[s.length%AV_COLORS.length]}">${ini(s)}</div>`;
+
+const CLIENTS = {
+  'Familia Pérez Rosario':{tel:'809-555-0142',email:'mperez@correo.do',doc:'001-1234567-8',pass:'Vence mar 2027',saldo:58500},
+  'Carolina Méndez':{tel:'829-555-0190',email:'carom@correo.do',doc:'402-2234511-3',pass:'Vence 14 nov 2026',saldo:0},
+  'Grupo Colegio San Judas':{tel:'809-555-0177',email:'admin@sanjudas.edu.do',doc:'RNC 1-01-23456-7',pass:'—',saldo:212000},
+  'José Almonte':{tel:'849-555-0123',email:'jalmonte@correo.do',doc:'031-0098765-4',pass:'Vence ene 2029',saldo:18400},
+  'Luisa Fernández':{tel:'809-555-0166',email:'luisaf@correo.do',doc:'001-7654321-0',pass:'Vence jun 2028',saldo:0},
+};
+
+function spark(points,color){
+  const w=120,h=30,max=Math.max(...points),min=Math.min(...points);
+  const xy=points.map((p,i)=>[i*(w/(points.length-1)),h-3-((p-min)/(max-min||1))*(h-8)]);
+  const d=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const last=xy[xy.length-1];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${d} L${w} ${h} L0 ${h}Z" fill="${color}" opacity=".12"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" vector-effect="non-scaling-stroke"/><circle cx="${last[0]}" cy="${last[1]}" r="2.6" fill="${color}"/></svg>`;
+}
+
+const V = {};
+
+V.inicio = () => `
+<div class="page-head"><div><h1>Buenos días, señorita Alcántara</h1><p>Viernes 2 de octubre · 3 salidas esta semana, 4 cobros por atender</p></div>
+<div class="actions"><span class="demo-tag">Datos de ejemplo</span></div></div>
+
+<section class="kpis">
+  <div class="card kpi"><span class="lbl">Ventas de octubre</span><span class="val num">${RD(486200)}</span><span class="delta up">▲ 18% vs. septiembre</span>${spark([30,42,38,51,47,60,72],'var(--ok)')}</div>
+  <div class="card kpi"><span class="lbl">Por cobrar</span><span class="val num">${RD(288900)}</span><span class="delta down">${RD(76400)} vencido</span>${spark([40,38,45,52,49,55,58],'var(--warn)')}</div>
+  <div class="card kpi"><span class="lbl">Ganancia del mes</span><span class="val num">${RD(97300)} <small>20% margen</small></span><span class="delta up">▲ 4 pts</span>${spark([12,15,14,18,17,19,20],'var(--info)')}</div>
+  <div class="card kpi"><span class="lbl">Cotizaciones abiertas</span><span class="val num">7 <small>${RD(642000)}</small></span><span class="delta">2 sin respuesta hace 5+ días</span>${spark([3,5,4,6,8,6,7],'var(--brand)')}</div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-h"><h2>Lo que toca hoy</h2><span class="pill bad" style="margin-left:6px">2 urgentes</span><button class="link" data-go="calendario">Ver calendario →</button></div>
+    <div class="today">
+      ${[
+        ['bad','Cobrar saldo a Grupo Colegio San Judas','Viajan a Samaná el 9 oct · faltan RD$ 212,000','Enviar recordatorio','wa'],
+        ['bad','Factura F-000231 vencida hace 12 días','José Almonte · RD$ 18,400','Registrar pago','pago'],
+        ['warn','Pasaporte de Carolina Méndez vence el 14 nov','Tiene viaje a Madrid en diciembre','Avisar por WhatsApp','wa'],
+        ['info','Salida mañana: Familia Pérez a Punta Cana','Voucher del Hotel Barceló listo · 4 pasajeros','Enviar voucher','voucher'],
+        ['ok','Cotización aceptada: Luisa Fernández, Cancún','RD$ 96,800 · lista para facturar','Facturar','fact'],
+      ].map(t=>`<div class="task"><span class="stripe ${t[0]}"></span><div><b>${t[1]}</b><small>${t[2]}</small></div><button class="btn small" data-toast="${t[4]}">${t[3]}</button></div>`).join('')}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h2>Próximas salidas</h2><button class="link" data-go="calendario">Todas →</button></div>
+    <div class="table-wrap"><table><tbody>
+      ${[['3 oct','Familia Pérez Rosario','Punta Cana','ok','Pagado'],['9 oct','Grupo Colegio San Judas','Samaná','warn','Saldo pendiente'],['15 oct','Luisa Fernández','Cancún','info','Confirmado'],['22 oct','José Almonte','Isla Saona','mute','En agenda']]
+      .map(r=>`<tr><td class="num" style="color:var(--muted)">${r[0]}</td><td><b>${r[1]}</b><br><small style="color:var(--muted)">${r[2]}</small></td><td class="r"><span class="pill ${r[3]}">${r[4]}</span></td></tr>`).join('')}
+    </tbody></table></div>
+  </section>
+</div>
+
+<div class="grid-even">
+  <section class="card"><div class="card-h"><h2>Ventas por destino · octubre</h2></div><div class="card-b">${bars([['Punta Cana',148],['Cancún',121],['Samaná',96],['Madrid',72],['Excursiones',49]])}</div></section>
+  <section class="card"><div class="card-h"><h2>Facturación electrónica</h2><span class="pill warn" style="margin-left:auto">Pendiente</span></div>
+    <div class="card-b" style="display:flex;flex-direction:column;gap:10px">
+      <p style="margin:0;color:var(--muted)">Los e-CF son obligatorios desde el <b style="color:var(--fg)">15 de noviembre de 2026</b>. Faltan <b style="color:var(--fg)">44 días</b>.</p>
+      ${['Certificado digital (INDOTEL)','Habilitación en la Oficina Virtual DGII','Conectar proveedor de e-CF','Pruebas de certificación'].map((s,i)=>`<div style="display:flex;gap:8px;align-items:center"><span class="pill ${i===0?'ok':'mute'}">${i===0?'Listo':'Pendiente'}</span>${s}</div>`).join('')}
+    </div></section>
+</div>`;
+
+function bars(rows){
+  const max=Math.max(...rows.map(r=>r[1]));
+  return `<div style="display:flex;flex-direction:column;gap:10px">${rows.map(r=>`<div style="display:grid;grid-template-columns:92px 1fr 72px;gap:10px;align-items:center;font-size:13px"><span>${r[0]}</span><div style="background:var(--surface-2);border-radius:5px;height:12px;overflow:hidden"><div style="height:100%;width:${(r[1]/max*100).toFixed(0)}%;background:var(--navy);border-radius:5px;opacity:.9"></div></div><span class="num" style="text-align:right;color:var(--muted)">${r[1]}k</span></div>`).join('')}</div>`;
+}
+
+V.ventas = () => `
+<div class="page-head"><div><h1>Ventas</h1><p>Cada viaje avanza de izquierda a derecha, sin volver a escribir datos.</p></div>
+<div class="actions"><button class="btn" data-toast="filtro">Solo mis ventas</button><button class="btn primary" data-go="nueva">＋ Nueva cotización</button></div></div>
+<section class="flow">
+  ${[
+    ['Cotización','enviada al cliente',[['Grupo Colegio San Judas','Samaná · 38 pax',412000,'Hace 6 días','warn'],['Ana Rivas','Roma + París · 2 pax',238000,'Ayer','info'],['Pedro Gil','Bávaro · 4 pax',64000,'Hoy','info']]],
+    ['Aceptada','lista para reservar',[['Luisa Fernández','Cancún · 2 pax',96800,'Aceptó hoy','ok'],['Familia Núñez','Excursión Saona',22400,'Aceptó ayer','ok']]],
+    ['Reservada','con proveedor y localizador',[['Familia Pérez Rosario','Barceló Bávaro · loc. BRC-88213',58500,'Sale 3 oct','info'],['José Almonte','Isla Saona · loc. SAO-1102',18400,'Sale 22 oct','info']]],
+    ['Facturada','e-CF emitido',[['Carolina Méndez','Madrid · 1 pax',121500,'Pagada','ok'],['Grupo Colegio San Judas','Depósito 30%',123600,'Pagada','ok']]],
+  ].map(s=>`<div class="stage"><div class="stage-h">${s[0]} <span>${s[2].length} · ${s[1]}</span></div>${s[2].map(d=>`<div class="deal"><div class="row"><b>${d[0]}</b></div><small>${d[1]}</small><div class="row"><span class="num" style="font-weight:600">${RD(d[2])}</span><span class="pill ${d[4]}">${d[3]}</span></div></div>`).join('')}</div>`).join('')}
+</section>`;
+
+V.facturas = () => `
+<div class="page-head"><div><h1>Facturas</h1><p>Emitidas como comprobante fiscal electrónico (e-CF) a través del proveedor certificado.</p></div>
+<div class="actions"><button class="btn" data-toast="excel">Exportar a Excel</button><button class="btn primary" data-go="factura">Ver una factura</button></div></div>
+<section class="card">
+  <div class="tabs" role="tablist"><button class="tab" aria-selected="true">Todas</button><button class="tab">Pendientes de pago</button><button class="tab">Vencidas</button><button class="tab">Anuladas</button></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>e-NCF</th><th>Cliente</th><th>Concepto</th><th>Fecha</th><th class="r">Total</th><th class="r">Saldo</th><th>Estado</th><th></th></tr></thead>
+    <tbody>${[
+      ['E310000000241','Luisa Fernández','Paquete Cancún 5 noches','1 oct',96800,96800,'info','Emitida'],
+      ['E310000000240','Grupo Colegio San Judas','Depósito 30% Samaná','28 sep',123600,0,'ok','Pagada'],
+      ['E310000000238','Familia Pérez Rosario','Barceló Bávaro todo incluido','24 sep',117000,58500,'warn','Pago parcial'],
+      ['E310000000231','José Almonte','Excursión Isla Saona x4','20 sep',18400,18400,'bad','Vencida'],
+      ['E320000000112','Carolina Méndez','Boleto + hotel Madrid','15 sep',121500,0,'ok','Pagada'],
+      ['E340000000004','Ana Rivas','Nota de crédito · cambio de fecha','12 sep',-8200,0,'mute','Nota de crédito'],
+    ].map(r=>`<tr><td class="mono">${r[0]}</td><td><div class="who">${av(r[1])}${r[1]}</div></td><td style="color:var(--muted)">${r[2]}</td><td class="num">${r[3]}</td><td class="r num">${RD(r[4])}</td><td class="r num">${r[5]?RD(r[5]):'—'}</td><td><span class="pill ${r[6]}">${r[7]}</span></td><td class="r"><button class="btn small" data-go="factura">Abrir</button></td></tr>`).join('')}</tbody>
+  </table></div>
+</section>`;
+
+V.factura = () => `
+<div class="page-head"><div><h1>Factura E310000000238</h1><p>Familia Pérez Rosario · emitida el 24 de septiembre de 2026</p></div>
+<div class="actions"><button class="btn" data-toast="pdf">Descargar PDF</button><button class="btn" data-toast="wa">Enviar por WhatsApp</button><button class="btn primary" data-toast="pago">Registrar pago</button></div></div>
+<div class="invoice">
+  <section class="card inv-doc">
+    <div class="inv-head"><div style="display:flex;gap:12px;align-items:center"><div class="logo-mark">D'</div><div><h2>D'Itaros Tours, SRL</h2><small style="color:var(--muted)">RNC 1-31-00000-0 · Santo Domingo</small></div></div>
+      <div class="inv-meta">Factura de Crédito Fiscal Electrónica<br>e-NCF <b>E310000000238</b><br>Vence 24 oct 2026</div></div>
+    <div class="table-wrap"><table><thead><tr><th>Descripción</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Importe</th></tr></thead><tbody>
+      <tr><td>Barceló Bávaro Palace · 4 noches TI · 2 adultos 2 niños</td><td class="r">1</td><td class="r num">${RD(92000)}</td><td class="r num">${RD(92000)}</td></tr>
+      <tr><td>Traslado aeropuerto PUJ ida y vuelta</td><td class="r">1</td><td class="r num">${RD(6500)}</td><td class="r num">${RD(6500)}</td></tr>
+      <tr><td>Cargo por servicio de la agencia</td><td class="r">1</td><td class="r num">${RD(15678)}</td><td class="r num">${RD(15678)}</td></tr>
+    </tbody></table></div>
+    <div style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap">
+      <div style="display:flex;gap:10px;align-items:center"><div class="qr" aria-label="Código QR de la DGII"></div><small style="color:var(--muted)">Código de seguridad <span class="mono">a8F3kQ</span><br>Verificable en dgii.gov.do</small></div>
+      <div class="totals num"><span>Subtotal</span><span>${RD(114178)}</span><span>ITBIS 18% (servicio)</span><span>${RD(2822)}</span><span class="grand">Total</span><span class="grand">${RD(117000)}</span><span style="color:var(--ok)">Pagado</span><span style="color:var(--ok)">${RD(58500)}</span><span style="font-weight:700;color:var(--warn)">Saldo</span><span style="font-weight:700;color:var(--warn)">${RD(58500)}</span></div>
+    </div>
+  </section>
+  <aside class="card"><div class="card-h"><h2>Historial</h2></div>
+    <div class="steps">
+      ${[['done','Cotización COT-0412 aceptada','18 sep · por la Srta. Alcántara'],['done','Reserva confirmada · loc. BRC-88213','19 sep · Barceló'],['done','e-CF aceptado por la DGII','24 sep · vía proveedor'],['done','Depósito 50% · transferencia BHD','25 sep · Recibo R-0193'],['now','Saldo antes de la salida','Vence 1 oct · recordatorio enviado'],['','Voucher y documentos de viaje','Se envían al saldar']].map(s=>`<div class="step ${s[0]}"><span class="dot">${s[0]==='done'?'✓':''}</span><div><b style="font-size:13px">${s[1]}</b><small>${s[2]}</small></div></div>`).join('')}
+    </div>
+    <div class="card-b" style="border-top:1px solid var(--line)"><small style="color:var(--muted)">Una factura emitida no se edita. Para corregirla se emite una nota de crédito y queda registrado quién lo hizo.</small></div>
+  </aside>
+</div>`;
+
+V.cobros = () => `
+<div class="page-head"><div><h1>Cobros</h1><p>Quién debe, cuánto y desde cuándo.</p></div><div class="actions"><button class="btn" data-toast="wa">Recordar a todos los vencidos</button></div></div>
+<section class="kpis">
+  <div class="card kpi"><span class="lbl">Al día</span><span class="val num">${RD(155100)}</span></div>
+  <div class="card kpi"><span class="lbl">1 a 30 días</span><span class="val num" style="color:var(--warn)">${RD(57400)}</span></div>
+  <div class="card kpi"><span class="lbl">31 a 60 días</span><span class="val num" style="color:var(--bad)">${RD(18400)}</span></div>
+  <div class="card kpi"><span class="lbl">Más de 60 días</span><span class="val num">${RD(0)}</span></div>
+</section>
+<section class="card"><div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Viaja</th><th class="r">Saldo</th><th>Atraso</th><th>Último contacto</th><th></th></tr></thead><tbody>
+${[['Grupo Colegio San Judas','9 oct',212000,'warn','Vence antes del viaje','WhatsApp hace 2 días'],['Familia Pérez Rosario','3 oct',58500,'warn','1 día','Correo ayer'],['José Almonte','22 oct',18400,'bad','12 días','Sin contacto']].map(r=>`<tr><td><div class="who">${av(r[0])}<button class="btn small" style="border:0;padding:0;background:none" data-client="${r[0]}">${r[0]}</button></div></td><td class="num">${r[1]}</td><td class="r num"><b>${RD(r[2])}</b></td><td><span class="pill ${r[3]}">${r[4]}</span></td><td style="color:var(--muted)">${r[5]}</td><td class="r"><button class="btn small" data-toast="pago">Registrar pago</button></td></tr>`).join('')}
+</tbody></table></div></section>`;
+
+V.clientes = () => `
+<div class="page-head"><div><h1>Clientes</h1><p>342 clientes · 28 con viaje este trimestre</p></div><div class="actions"><button class="btn" data-toast="excel">Importar desde Excel</button><button class="btn primary" data-toast="cliente">＋ Nuevo cliente</button></div></div>
+<section class="card"><div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Teléfono</th><th>Pasaporte</th><th class="r">Saldo</th><th></th></tr></thead><tbody>
+${Object.entries(CLIENTS).map(([n,c])=>`<tr><td><div class="who">${av(n)}<b>${n}</b></div></td><td class="num">${c.tel}</td><td>${c.pass.includes('nov 2026')?`<span class="pill warn">${c.pass}</span>`:`<span style="color:var(--muted)">${c.pass}</span>`}</td><td class="r num">${c.saldo?RD(c.saldo):'<span style="color:var(--muted)">Al día</span>'}</td><td class="r"><button class="btn small" data-client="${n}">Ver ficha</button></td></tr>`).join('')}
+</tbody></table></div></section>`;
+
+V.ficha = (name='Familia Pérez Rosario') => { const c=CLIENTS[name]; return `
+<div class="page-head"><div><button class="btn small" data-go="clientes">← Clientes</button></div></div>
+<div class="profile">
+  <section class="card prof-card">
+    <div class="prof-top">${av(name)}<div><h2>${name}</h2><small style="color:var(--muted)">Cliente desde 2021 · 6 viajes</small></div></div>
+    ${c.saldo?`<div class="balance"><span>Saldo pendiente</span><span class="num">${RD(c.saldo)}</span></div>`:`<div class="balance" style="background:var(--ok-soft);color:var(--ok)"><span>Al día</span><span>✓</span></div>`}
+    <dl class="dl"><dt>Teléfono</dt><dd class="num">${c.tel}</dd><dt>Correo</dt><dd>${c.email}</dd><dt>Documento</dt><dd class="num">${c.doc}</dd><dt>Pasaporte</dt><dd>${c.pass}</dd><dt>Total comprado</dt><dd class="num">${RD(384200)}</dd></dl>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-toast="wa">WhatsApp</button><button class="btn small" data-go="nueva">Cotizar viaje</button><button class="btn small" data-toast="doc">Subir documento</button></div>
+  </section>
+  <section class="card">
+    <div class="tabs" role="tablist"><button class="tab" aria-selected="true">Actividad</button><button class="tab">Viajes</button><button class="tab">Facturas</button><button class="tab">Documentos (4)</button></div>
+    <div class="timeline">
+      ${[['Hoy 9:12','Voucher del Barceló Bávaro enviado por WhatsApp','info'],['25 sep','Pago de RD$ 58,500 por transferencia BHD · Recibo R-0193','ok'],['24 sep','Factura E310000000238 emitida','info'],['19 sep','Reserva confirmada · localizador BRC-88213','ok'],['18 sep','Aceptó la cotización COT-0412 desde el enlace','ok'],['2025','Viaje a Orlando · 4 pasajeros · pagado','mute']].map(t=>`<div class="tl"><time>${t[0]}</time><div><span class="pill ${t[2]}" style="margin-right:6px"></span>${t[1]}</div></div>`).join('')}
+    </div>
+  </section>
+</div>`;};
+
+V.calendario = () => {
+  const ev={3:[['ok','Pérez · Punta Cana']],6:[['mute','Núñez · Saona']],9:[['warn','San Judas · Samaná']],14:[['bad','Cita consular Méndez']],15:[['info','Fernández · Cancún']],17:[['info','Rivas · Roma']],22:[['mute','Almonte · Saona']],27:[['ok','Gil · Bávaro']]};
+  let cells='';
+  ['lun','mar','mié','jue','vie','sáb','dom'].forEach(d=>cells+=`<div class="dh">${d}</div>`);
+  for(let i=0;i<35;i++){const d=i-2; const out=d<1||d>31; cells+=`<div class="day ${out?'out':''} ${d===2?'today':''}"><span class="d">${out?(d<1?30+d:d-31):d}</span>${(!out&&ev[d]||[]).map(e=>`<span class="ev ${e[0]}">${e[1]}</span>`).join('')}</div>`;}
+  return `<div class="page-head"><div><h1>Octubre 2026</h1><p>Salidas, citas y vencimientos de toda la agencia.</p></div>
+  <div class="actions"><button class="btn">‹</button><button class="btn">Hoy</button><button class="btn">›</button></div></div>
+  <div class="legend">${[['ok','Pagado'],['info','Confirmado'],['mute','En agenda'],['warn','Saldo pendiente'],['bad','Cita / vencimiento']].map(l=>`<span class="pill ${l[0]}">${l[1]}</span>`).join('')}</div>
+  <section class="card" style="overflow:hidden"><div class="cal">${cells}</div></section>`;
+};
+
+V.vouchers = () => `
+<div class="page-head"><div><h1>Vouchers</h1><p>Se generan solos desde la reserva, con el logo de la agencia.</p></div></div>
+<section class="card"><div class="table-wrap"><table><thead><tr><th>Voucher</th><th>Cliente</th><th>Servicio</th><th>Fecha</th><th>Enviado</th><th></th></tr></thead><tbody>
+${[['V-0311','Familia Pérez Rosario','Barceló Bávaro Palace · 4 noches','3–7 oct','ok','WhatsApp hoy'],['V-0310','Grupo Colegio San Judas','Grand Bahía Príncipe Cayo Levantado','9–12 oct','mute','Al saldar'],['V-0309','Luisa Fernández','Hyatt Ziva Cancún','15–20 oct','ok','Correo 1 oct']].map(r=>`<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td style="color:var(--muted)">${r[2]}</td><td class="num">${r[3]}</td><td><span class="pill ${r[4]}">${r[5]}</span></td><td class="r"><button class="btn small" data-toast="pdf">PDF</button></td></tr>`).join('')}
+</tbody></table></div></section>`;
+
+V.productos = () => `
+<div class="page-head"><div><h1>Productos y servicios</h1><p>Con costo del proveedor para conocer el margen de cada venta.</p></div><div class="actions"><button class="btn" data-toast="excel">Exportar</button><button class="btn primary" data-toast="cliente">＋ Nuevo</button></div></div>
+<section class="card"><div class="table-wrap"><table><thead><tr><th>Código</th><th>Descripción</th><th>Tipo</th><th class="r">Costo</th><th class="r">Precio</th><th class="r">Margen</th></tr></thead><tbody>
+${[['002348','Ajool Luxury Haie doble superior','Hotel',5100,6875],['000006','Asesoría migratoria','Servicio',0,750],['000327','Bahía Príncipe niños','Hotel',2300,2653],['000273','Cambio de vuelos','Servicio',0,1000],['000302','Cita preconsular','Servicio',0,1000],['000330','Excellence El Carmen','Hotel',8600,10750]].map(r=>{const m=r[4]?Math.round((r[4]-r[3])/r[4]*100):0;return `<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td><span class="pill mute">${r[2]}</span></td><td class="r num" style="color:var(--muted)">${r[3]?RD(r[3]):'—'}</td><td class="r num">${RD(r[4])}</td><td class="r"><span class="pill ${m>=20?'ok':'warn'}">${m}%</span></td></tr>`}).join('')}
+</tbody></table></div></section>`;
+
+V.reportes = () => `
+<div class="page-head"><div><h1>Reportes</h1><p>Septiembre 2026</p></div><div class="actions"><button class="btn" data-toast="excel">Exportar a Excel</button></div></div>
+<div class="grid-even">
+  <section class="card"><div class="card-h"><h2>Ventas por vendedor</h2></div><div class="card-b">${bars([['Srta. Alcántara',212],['Mariela',164],['Ramón',110]])}</div></section>
+  <section class="card"><div class="card-h"><h2>Ventas por tipo</h2></div><div class="card-b">${bars([['Paquetes',248],['Hoteles RD',131],['Boletos',64],['Migratorio',22],['Excursiones',21]])}</div></section>
+</div>
+<section class="card"><div class="card-h"><h2>Margen por venta</h2><span class="demo-tag" style="margin-left:auto">Precio al cliente menos costo del proveedor</span></div><div class="table-wrap"><table><thead><tr><th>Venta</th><th class="r">Vendido</th><th class="r">Costo</th><th class="r">Ganancia</th></tr></thead><tbody>
+${[['Carolina Méndez · Madrid',121500,101200],['Familia Pérez · Bávaro',117000,92800],['San Judas · depósito',123600,103000]].map(r=>`<tr><td>${r[0]}</td><td class="r num">${RD(r[1])}</td><td class="r num" style="color:var(--muted)">${RD(r[2])}</td><td class="r num"><b style="color:var(--ok)">${RD(r[1]-r[2])}</b></td></tr>`).join('')}
+</tbody></table></div></section>`;
+
+V.dgii = () => `
+<div class="page-head"><div><h1>Impuestos DGII</h1><p>Formatos de envío de septiembre 2026 · se presentan antes del 15 de octubre.</p></div></div>
+<div class="notice"><span>ⓘ</span><div><b>Facturación electrónica obligatoria desde el 15 de noviembre de 2026.</b> Las facturas se emiten como e-CF mediante el proveedor certificado. Confirma la clasificación y los formatos con tu contador.</div></div>
+<section class="dgii">
+  ${[['606','Compras de bienes y servicios','23 facturas de proveedores · ITBIS adelantado RD$ 41,280','ok','Listo para enviar'],['607','Ventas de bienes y servicios','58 comprobantes · ITBIS facturado RD$ 18,940','ok','Listo para enviar'],['608','Comprobantes anulados','1 nota de crédito','warn','Revisar 1 registro']].map(f=>`<div class="card form"><span class="code">DGII-${f[0]}</span><b>${f[1]}</b><p>${f[2]}</p><div class="row"><span class="pill ${f[3]}">${f[4]}</span><button class="btn small" data-toast="txt">Generar archivo .txt</button></div></div>`).join('')}
+</section>`;
+
+V.ajustes = () => `
+<div class="page-head"><div><h1>Configuración</h1><p>Empresa, usuarios y seguridad.</p></div></div>
+<section class="card"><div class="card-h"><h2>Apariencia</h2></div><div class="card-b" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span style="color:var(--muted)">Elige cómo se ve el panel. Se recuerda en este equipo.</span><div class="theme-sw" role="group" aria-label="Apariencia" style="margin-left:auto"><button data-theme-set="light" aria-pressed="false">☀ Claro</button><button data-theme-set="dark" aria-pressed="false">☾ Oscuro</button></div></div></section>
+<section class="card"><div class="card-h"><h2>Usuarios y permisos</h2><button class="link" data-toast="cliente">＋ Invitar</button></div><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Puede</th><th>Verificación en dos pasos</th><th>Último acceso</th></tr></thead><tbody>
+${[['D. Alcántara','Administradora','Todo','ok','Activo','Hoy 8:41'],['Mariela Santos','Contabilidad','Facturar, cobrar, reportes','ok','Activo','Hoy 9:02'],['Ramón Castillo','Vendedor','Cotizar y reservar','warn','Pendiente','Ayer 17:20']].map(r=>`<tr><td><div class="who">${av(r[0])}${r[0]}</div></td><td><span class="pill mute">${r[1]}</span></td><td style="color:var(--muted)">${r[2]}</td><td><span class="pill ${r[3]}">${r[4]}</span></td><td class="num" style="color:var(--muted)">${r[5]}</td></tr>`).join('')}
+</tbody></table></div></section>
+<section class="card"><div class="card-h"><h2>Bitácora de cambios</h2><span class="demo-tag" style="margin-left:auto">Nadie puede borrarla</span></div><div class="timeline">
+${[['Hoy 9:02','Mariela Santos registró un pago de RD$ 58,500 en E310000000238'],['Ayer 17:20','Ramón Castillo creó la cotización COT-0418 para Pedro Gil'],['12 sep','D. Alcántara emitió la nota de crédito E340000000004 (cambio de fecha)']].map(t=>`<div class="tl"><time>${t[0]}</time><div>${t[1]}</div></div>`).join('')}
+</div></section>`;
+
+V.nueva = () => `
+<div class="page-head"><div><h1>Nueva cotización</h1><p>Se envía al cliente con un enlace para aceptarla desde el celular.</p></div></div>
+<div class="grid-2">
+<section class="card"><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
+  <label style="display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px">Cliente<input id="q-client" value="Pedro Gil" style="font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)"></label>
+  <div class="table-wrap"><table><thead><tr><th>Servicio</th><th class="r">Pax</th><th class="r">Costo</th><th class="r">Precio</th></tr></thead><tbody>
+    <tr><td>Hotel Majestic Elegance Bávaro · 3 noches TI</td><td class="r">4</td><td class="r num" style="color:var(--muted)">${RD(48000)}</td><td class="r num">${RD(56000)}</td></tr>
+    <tr><td>Traslado privado SDQ → Bávaro</td><td class="r">4</td><td class="r num" style="color:var(--muted)">${RD(5200)}</td><td class="r num">${RD(8000)}</td></tr>
+  </tbody></table></div>
+  <button class="btn small" style="align-self:flex-start" data-toast="cliente">＋ Agregar servicio</button>
+</div></section>
+<section class="card"><div class="card-h"><h2>Resumen</h2></div><div class="card-b" style="display:flex;flex-direction:column;gap:10px">
+  <div class="totals num" style="width:100%"><span>Precio al cliente</span><span>${RD(64000)}</span><span>Costo proveedores</span><span>${RD(53200)}</span><span class="grand">Ganancia</span><span class="grand" style="color:var(--ok)">${RD(10800)}</span></div>
+  <span class="pill ok" style="align-self:flex-start">Margen 17%</span>
+  <small style="color:var(--muted)">Depósito requerido: 30% (RD$ 19,200) · Saldo 15 días antes de viajar</small>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-toast="wa">Enviar por WhatsApp</button><button class="btn" data-toast="pdf">PDF</button></div>
+</div></section></div>`;
+
+const TOASTS={wa:'Mensaje de WhatsApp preparado (maqueta)',pago:'Aquí se abriría el formulario de pago',voucher:'Voucher enviado (maqueta)',fact:'Se crearía la factura e-CF desde la cotización',pdf:'Se generaría el PDF (maqueta)',excel:'Se exportaría a Excel (maqueta)',txt:'Se generaría el archivo para la Oficina Virtual (maqueta)',cliente:'Aquí se abriría el formulario (maqueta)',doc:'Aquí se subiría un pasaporte o formulario',filtro:'Filtro aplicado (maqueta)'};
+
+let current='inicio';
+function renderNav(){
+  document.getElementById('nav').innerHTML = NAV.map(g=>`<div class="nav-group"><span class="nav-label">${g.sec}</span>${g.items.map(([k,l,i,c])=>`<button class="nav-btn" data-go="${k}" ${k===current||(current==='ficha'&&k==='clientes')||(current==='factura'&&k==='facturas')?'aria-current="page"':''}>${ic(i)}${l}${c?`<span class="count">${c}</span>`:''}</button>`).join('')}</div>`).join('');
+}
+function go(k,arg){
+  current=k; document.getElementById('view').innerHTML=V[k](arg); renderNav();
+  document.getElementById('side').classList.remove('open'); window.scrollTo(0,0); syncTheme();
+  try{localStorage.setItem('ditaros-view',k)}catch(e){}
+}
+let tt;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2200)}
+
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]'); if(g){go(g.dataset.go);return}
+  const c=e.target.closest('[data-client]'); if(c){go('ficha',c.dataset.client);return}
+  const t=e.target.closest('[data-toast]'); if(t){toast(TOASTS[t.dataset.toast]||'Acción de ejemplo');return}
+  const tab=e.target.closest('.tab'); if(tab){tab.parentElement.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected','false'));tab.setAttribute('aria-selected','true')}
+});
+document.getElementById('menuBtn').onclick=()=>document.getElementById('side').classList.toggle('open');
+function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('ditaros-theme',t)}catch(e){}syncTheme()}
+function curTheme(){const r=document.documentElement;return r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
+function syncTheme(){document.querySelectorAll('[data-theme-set]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.themeSet===curTheme())))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-theme-set]');if(b)setTheme(b.dataset.themeSet)});
+try{const t=localStorage.getItem('ditaros-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}
+
+/* Paleta Ctrl+K */
+const PAL=[
+  ...Object.keys(CLIENTS).map(n=>({sec:'Clientes',label:n,hint:CLIENTS[n].tel,act:()=>go('ficha',n)})),
+  {sec:'Facturas',label:'E310000000238 · Familia Pérez Rosario',hint:'Pago parcial',act:()=>go('factura')},
+  {sec:'Facturas',label:'E310000000231 · José Almonte',hint:'Vencida',act:()=>go('factura')},
+  {sec:'Reservas',label:'BRC-88213 · Barceló Bávaro',hint:'Sale 3 oct',act:()=>go('ficha','Familia Pérez Rosario')},
+  {sec:'Acciones',label:'Nueva cotización',hint:'',act:()=>go('nueva')},
+  {sec:'Acciones',label:'Generar formato 607',hint:'DGII',act:()=>go('dgii')},
+  {sec:'Acciones',label:'Ver cobros vencidos',hint:'',act:()=>go('cobros')},
+];
+let palSel=0,palItems=[];
+function openPal(){
+  const root=document.getElementById('paletteRoot');
+  root.innerHTML=`<div class="palette-bg" id="palBg"><div class="palette" role="dialog" aria-label="Buscar"><input id="palIn" placeholder="Busca un cliente, factura, localizador o acción…" autocomplete="off"><div class="pal-list" id="palList"></div></div></div>`;
+  root.hidden=false; const inp=document.getElementById('palIn'); inp.focus(); filterPal('');
+  inp.oninput=()=>filterPal(inp.value);
+  inp.onkeydown=e=>{if(e.key==='ArrowDown'){palSel=Math.min(palSel+1,palItems.length-1);drawPal()}else if(e.key==='ArrowUp'){palSel=Math.max(palSel-1,0);drawPal()}else if(e.key==='Enter'&&palItems[palSel]){closePal();palItems[palSel].act()}else if(e.key==='Escape')closePal()};
+  document.getElementById('palBg').onclick=e=>{if(e.target.id==='palBg')closePal()};
+}
+function closePal(){const r=document.getElementById('paletteRoot');r.hidden=true;r.innerHTML=''}
+function filterPal(q){q=q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');palItems=PAL.filter(p=>(p.label+' '+p.hint).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q));palSel=0;drawPal()}
+function drawPal(){let last='';document.getElementById('palList').innerHTML=palItems.length?palItems.map((p,i)=>{const h=p.sec!==last?`<div class="pal-sec">${p.sec}</div>`:'';last=p.sec;return h+`<button class="pal-item ${i===palSel?'sel':''}" data-i="${i}">${p.label}<small>${p.hint}</small></button>`}).join(''):'<div class="pal-sec">Sin resultados</div>';
+  document.querySelectorAll('.pal-item').forEach(b=>b.onclick=()=>{const it=palItems[+b.dataset.i];closePal();it.act()})}
+document.getElementById('searchBtn').onclick=openPal;
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal()}});
+
+let start='inicio';
+try{const s=localStorage.getItem('ditaros-view');if(s&&V[s]&&s!=='ficha')start=s}catch(e){}
+if(location.hash&&V[location.hash.slice(1)])start=location.hash.slice(1);
+go(start);
+</script>
