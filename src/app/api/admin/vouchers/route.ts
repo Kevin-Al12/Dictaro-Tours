@@ -1,9 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { requireSession } from '@/lib/adminRoles';
 import { prisma } from '@/lib/prisma';
 
 // Los vouchers salen solos de las reservas confirmadas o completadas.
 // El código V-0001 sigue el orden en que se crearon las reservas.
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireSession(req);
+  if (!auth.ok) return auth.response;
+
   const bookings = await prisma.booking.findMany({
     where: { status: { in: ['confirmada', 'completada'] } },
     orderBy: { createdAt: 'asc' },

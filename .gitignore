@@ -14,3 +14,4 @@ dist/
 
 /prisma/*.db*
 /datos-importados/
+/storage/

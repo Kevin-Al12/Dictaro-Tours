@@ -14,9 +14,9 @@ export async function createQuoteWithNextNumber(data: Omit<Prisma.QuoteUnchecked
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
       return await prisma.$transaction(async (tx) => {
-        const count = await tx.quote.count();
+        const last = await tx.quote.aggregate({ _max: { number: true }, where: { companyId: data.companyId ?? 'agencia' } });
         return tx.quote.create({
-          data: { ...data, number: count + 1 },
+          data: { ...data, number: (last._max.number ?? 0) + 1 },
           include: { client: true, items: true },
         });
       });

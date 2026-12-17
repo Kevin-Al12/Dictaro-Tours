@@ -1,19 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireRole } from '@/lib/adminRoles';
+import { requirePermission } from '@/lib/adminRoles';
 
 export async function GET(req: NextRequest) {
-  const auth = await requireRole(req, ['owner', 'admin']);
+  const auth = await requirePermission(req, 'cobrar', 'reportes');
   if (!auth.ok) return auth.response;
 
+  const { companyId } = auth;
   const invoices = await prisma.invoice.findMany({
-    where: { status: { in: ['emitida', 'pagada_parcial'] } },
+    where: { companyId, status: { in: ['emitida', 'pagada_parcial'] } },
     include: { client: true },
     orderBy: { issueDate: 'asc' },
   });
 
+  const installments = await prisma.installment.findMany({
+    // Las cuotas lejanas todavía no se cobran: aquí entran las vencidas y las del próximo mes.
+    where: { contract: { companyId, status: 'activo' }, dueDate: { lte: new Date(Date.now() + 31 * 86_400_000) } },
+    include: { contract: { include: { client: true, lot: true } } },
+  });
+
   const now = Date.now();
-  const receivables = invoices
+  const rate = (inv: { currency: string; exchangeRate: number }) => (inv.currency === 'USD' ? inv.exchangeRate : 1);
+  const docs = [
+    ...invoices.map((inv) => ({ ...inv, code: inv.ncfNumber ?? null, total: inv.total * rate(inv), amountPaid: inv.amountPaid * rate(inv) })),
+    ...installments.map((q) => ({
+      id: q.id, number: null, code: `Contrato ${q.contract.number} · solar ${q.contract.lot.code} · cuota ${q.number}`,
+      clientId: q.contract.clientId, client: q.contract.client, total: q.amount, amountPaid: q.paid, issueDate: q.dueDate, dueDate: q.dueDate as Date | null,
+    })),
+  ];
+  const receivables = docs
     .map((inv) => {
       const balance = Math.round((inv.total - inv.amountPaid) * 100) / 100;
       const referenceDate = inv.dueDate ?? inv.issueDate;
@@ -22,6 +37,7 @@ export async function GET(req: NextRequest) {
       return {
         id: inv.id,
         number: inv.number,
+        code: inv.code,
         clientId: inv.clientId,
         clientName: inv.client.name,
         total: inv.total,

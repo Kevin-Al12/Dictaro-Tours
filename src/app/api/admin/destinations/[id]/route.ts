@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/adminRoles';
 import { prisma } from '@/lib/prisma';
 import { isUniqueConstraintError } from '@/lib/prismaErrors';
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+  const auth = await requirePermission(req, 'catalogo');
+  if (!auth.ok) return auth.response;
+
   const body = await req.json();
 
   try {
@@ -42,7 +46,10 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+  const auth = await requirePermission(req, 'catalogo');
+  if (!auth.ok) return auth.response;
+
   try {
     await prisma.destination.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });

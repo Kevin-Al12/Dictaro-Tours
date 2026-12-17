@@ -1,87 +1,47 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAdminSession } from '@/lib/adminRoles';
-import { computeLineAmounts, sumLineAmounts } from '@/lib/invoiceMath';
+import { requirePermission, requireSession } from '@/lib/adminRoles';
+import { parseDay } from '@/lib/codes';
+import { createDraft } from '@/lib/services/invoices';
+import { handle, ok } from '@/lib/services/errors';
+
+const PAGE = 50;
 
 export async function GET(req: NextRequest) {
-  const session = await getAdminSession(req);
-  if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-
-  const { searchParams } = new URL(req.url);
-  const status = searchParams.get('status');
-  const clientId = searchParams.get('clientId');
-
-  const invoices = await prisma.invoice.findMany({
-    where: {
-      ...(status ? { status } : {}),
+  const auth = await requireSession(req);
+  if (!auth.ok) return auth.response;
+  return handle(async () => {
+    const sp = req.nextUrl.searchParams;
+    const status = sp.get('status');
+    const clientId = sp.get('clientId');
+    const q = sp.get('q')?.trim();
+    const page = Math.max(1, Number(sp.get('page')) || 1);
+    const base = { companyId: auth.companyId };
+    const number = q ? parseInt(q.replace(/\D/g, ''), 10) : NaN;
+    const where = {
+      ...base,
+      ...(status ? { status: { in: status.split(',') } } : {}),
       ...(clientId ? { clientId } : {}),
-    },
-    include: { client: true, items: true, payments: true },
-    orderBy: { createdAt: 'desc' },
+      ...(q ? { OR: [{ client: { name: { contains: q } } }, { ncfNumber: { contains: q.toUpperCase() } }, ...(Number.isFinite(number) ? [{ number }] : [])] } : {}),
+    };
+    const [invoices, total, groups] = await Promise.all([
+      prisma.invoice.findMany({ where, include: { client: true, items: true, payments: true }, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE, take: PAGE }),
+      prisma.invoice.count({ where }),
+      prisma.invoice.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
+    ]);
+    return ok({ invoices, total, pages: Math.max(1, Math.ceil(total / PAGE)), counts: Object.fromEntries(groups.map((g) => [g.status, g._count._all])) });
   });
-
-  return NextResponse.json({ invoices });
-}
-
-interface InvoiceItemInput {
-  productId?: string;
-  description: string;
-  unitPrice: number;
-  quantity: number;
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getAdminSession(req);
-  if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-
-  const body = await req.json();
-  const { clientId, notes, dueDate, items } = body as {
-    clientId: string; notes?: string; dueDate?: string; items: InvoiceItemInput[];
-  };
-
-  if (!clientId || !items || items.length === 0) {
-    return NextResponse.json({ error: 'Selecciona un cliente y al menos un producto' }, { status: 400 });
-  }
-
-  const client = await prisma.client.findUnique({ where: { id: clientId } });
-  if (!client) return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
-
-  const settings = await prisma.companySettings.findUnique({ where: { id: 'default' } });
-  const itbisRate = settings?.itbisRate ?? 0.18;
-
-  const lineItems = items.map((it) => {
-    const unitPrice = parseFloat(String(it.unitPrice));
-    const quantity = parseInt(String(it.quantity), 10) || 1;
-    const amounts = computeLineAmounts(unitPrice, quantity, itbisRate);
-    return {
-      description: it.description,
-      unitPrice,
-      quantity,
-      itbisRate,
-      subtotal: amounts.subtotal,
-      productId: it.productId || null,
-      _amounts: amounts,
-    };
+  const auth = await requirePermission(req, 'facturar');
+  if (!auth.ok) return auth.response;
+  return handle(async () => {
+    const b = await req.json();
+    const invoice = await createDraft({
+      companyId: auth.companyId, clientId: b.clientId, items: b.items, docType: b.docType, currency: b.currency, exchangeRate: b.exchangeRate,
+      notes: b.notes, dueDate: parseDay(b.dueDate), clientDocument: b.clientDocument, createdById: auth.session.adminId,
+    });
+    return ok({ invoice }, 201);
   });
-  const totals = sumLineAmounts(lineItems.map((l) => l._amounts));
-
-  const invoice = await prisma.invoice.create({
-    data: {
-      status: 'borrador',
-      currency: 'DOP',
-      subtotal: totals.subtotal,
-      itbis: totals.itbis,
-      total: totals.total,
-      notes: notes || null,
-      dueDate: dueDate ? new Date(dueDate) : null,
-      clientId,
-      createdById: session.adminId,
-      items: {
-        create: lineItems.map(({ _amounts, ...item }) => item),
-      },
-    },
-    include: { items: true, client: true },
-  });
-
-  return NextResponse.json({ invoice }, { status: 201 });
 }

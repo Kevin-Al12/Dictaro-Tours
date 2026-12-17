@@ -1,97 +1,69 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAdminSession } from '@/lib/adminRoles';
-import { computeLineAmounts, sumLineAmounts } from '@/lib/invoiceMath';
+import { requirePermission, requireSession } from '@/lib/adminRoles';
+import { parseDay } from '@/lib/codes';
+import { buildLines, DOC_TYPES } from '@/lib/services/invoices';
+import { AppError, handle, money, ok } from '@/lib/services/errors';
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await getAdminSession(req);
-  if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+type Ctx = { params: { id: string } };
 
-  const invoice = await prisma.invoice.findUnique({
-    where: { id: params.id },
-    include: { client: true, items: true, payments: { orderBy: { receivedAt: 'desc' } },
-      quote: { include: { booking: true } },
-      createdBy: { select: { name: true } },
-    },
-  });
-  if (!invoice) return NextResponse.json({ error: 'Factura no encontrada' }, { status: 404 });
-
-  return NextResponse.json({ invoice: { ...invoice, balanceDue: invoice.total - invoice.amountPaid } });
+async function draft(id: string, companyId: string) {
+  const inv = await prisma.invoice.findFirst({ where: { id, companyId } });
+  if (!inv) throw new AppError('Factura no encontrada', 404);
+  if (inv.status !== 'borrador') throw new AppError('Una factura emitida no se puede cambiar ni eliminar');
+  return inv;
 }
 
-interface InvoiceItemInput {
-  productId?: string;
-  description: string;
-  unitPrice: number;
-  quantity: number;
-}
-
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await getAdminSession(req);
-  if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-
-  const existing = await prisma.invoice.findUnique({ where: { id: params.id } });
-  if (!existing) return NextResponse.json({ error: 'Factura no encontrada' }, { status: 404 });
-  if (existing.status !== 'borrador') {
-    return NextResponse.json({ error: 'Solo se pueden editar facturas en borrador' }, { status: 400 });
-  }
-
-  const body = await req.json();
-  const { clientId, notes, dueDate, items } = body as {
-    clientId?: string; notes?: string; dueDate?: string; items?: InvoiceItemInput[];
-  };
-
-  const settings = await prisma.companySettings.findUnique({ where: { id: 'default' } });
-  const itbisRate = settings?.itbisRate ?? 0.18;
-
-  let totalsUpdate = {};
-  if (items && items.length > 0) {
-    const lineItems = items.map((it) => {
-      const unitPrice = parseFloat(String(it.unitPrice));
-      const quantity = parseInt(String(it.quantity), 10) || 1;
-      const amounts = computeLineAmounts(unitPrice, quantity, itbisRate);
-      return {
-        description: it.description,
-        unitPrice,
-        quantity,
-        itbisRate,
-        subtotal: amounts.subtotal,
-        productId: it.productId || null,
-        _amounts: amounts,
-      };
+export async function GET(req: NextRequest, { params }: Ctx) {
+  const auth = await requireSession(req);
+  if (!auth.ok) return auth.response;
+  return handle(async () => {
+    const invoice = await prisma.invoice.findFirst({
+      where: { id: params.id, companyId: auth.companyId },
+      include: {
+        client: true, items: true, payments: { orderBy: { receivedAt: 'desc' }, include: { receipt: { select: { id: true, number: true } } } },
+        quote: { include: { booking: true } }, createdBy: { select: { name: true } },
+        relatedInvoice: { select: { id: true, ncfNumber: true, number: true } }, creditNotes: { select: { id: true, ncfNumber: true } },
+      },
     });
-    const totals = sumLineAmounts(lineItems.map((l) => l._amounts));
-    await prisma.invoiceItem.deleteMany({ where: { invoiceId: params.id } });
-    await prisma.invoiceItem.createMany({
-      data: lineItems.map(({ _amounts, ...item }) => ({ ...item, invoiceId: params.id })),
-    });
-    totalsUpdate = { subtotal: totals.subtotal, itbis: totals.itbis, total: totals.total };
-  }
-
-  const invoice = await prisma.invoice.update({
-    where: { id: params.id },
-    data: {
-      ...(clientId ? { clientId } : {}),
-      ...(notes !== undefined ? { notes: notes || null } : {}),
-      ...(dueDate !== undefined ? { dueDate: dueDate ? new Date(dueDate) : null } : {}),
-      ...totalsUpdate,
-    },
-    include: { items: true, client: true },
+    if (!invoice) throw new AppError('Factura no encontrada', 404);
+    const company = await prisma.company.findUnique({ where: { id: auth.companyId } });
+    return ok({ invoice: { ...invoice, balanceDue: invoice.total - invoice.amountPaid }, company });
   });
-
-  return NextResponse.json({ invoice });
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await getAdminSession(req);
-  if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+export async function PUT(req: NextRequest, { params }: Ctx) {
+  const auth = await requirePermission(req, 'facturar');
+  if (!auth.ok) return auth.response;
+  return handle(async () => {
+    const existing = await draft(params.id, auth.companyId);
+    const b = await req.json();
+    const { rows, totals } = await buildLines(auth.companyId, b.items);
+    const currency = b.currency === 'USD' ? 'USD' : 'DOP';
+    const exchangeRate = currency === 'USD' ? money(b.exchangeRate, 'tasa') : 1;
+    if (currency === 'USD' && exchangeRate <= 1) throw new AppError('Indica la tasa del dólar');
+    const [, invoice] = await prisma.$transaction([
+      prisma.invoiceItem.deleteMany({ where: { invoiceId: existing.id } }),
+      prisma.invoice.update({
+        where: { id: existing.id },
+        data: {
+          ...totals, currency, exchangeRate, clientId: b.clientId || existing.clientId, clientDocument: b.clientDocument?.trim() || null,
+          docType: DOC_TYPES.includes(b.docType) ? b.docType : existing.docType,
+          notes: b.notes || null, dueDate: parseDay(b.dueDate), items: { create: rows },
+        },
+        include: { items: true, client: true },
+      }),
+    ]);
+    return ok({ invoice });
+  });
+}
 
-  const existing = await prisma.invoice.findUnique({ where: { id: params.id } });
-  if (!existing) return NextResponse.json({ error: 'Factura no encontrada' }, { status: 404 });
-  if (existing.status !== 'borrador') {
-    return NextResponse.json({ error: 'Solo se pueden eliminar facturas en borrador' }, { status: 400 });
-  }
-
-  await prisma.invoice.delete({ where: { id: params.id } });
-  return NextResponse.json({ success: true });
+export async function DELETE(req: NextRequest, { params }: Ctx) {
+  const auth = await requirePermission(req, 'facturar');
+  if (!auth.ok) return auth.response;
+  return handle(async () => {
+    await draft(params.id, auth.companyId);
+    await prisma.invoice.delete({ where: { id: params.id } });
+    return ok({ success: true });
+  });
 }

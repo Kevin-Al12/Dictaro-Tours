@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requirePermission, requireSession } from '@/lib/adminRoles';
 import { prisma } from '@/lib/prisma';
 import { isUniqueConstraintOnField } from '@/lib/prismaErrors';
-import { requireRole } from '@/lib/adminRoles';
 
 type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'mute';
 
@@ -10,7 +10,7 @@ const money = (n: number) => `RD$ ${Math.round(n).toLocaleString('en-US')}`;
 
 // Ficha del cliente: datos, viajes, cotizaciones, facturas y una línea de tiempo combinada.
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const auth = await requireRole(req, ['owner', 'admin', 'vendedor']);
+  const auth = await requireSession(req);
   if (!auth.ok) return auth.response;
 
   const client = await prisma.client.findUnique({
@@ -23,8 +23,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   });
   if (!client) return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
 
-  const { passwordHash, ...safeClient } = client;
-  void passwordHash;
+  const safeClient = client;
 
   const balance = client.invoices
     .filter((inv) => ['emitida', 'pagada_parcial'].includes(inv.status))
@@ -84,14 +83,24 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+  const auth = await requirePermission(req, 'clientes');
+  if (!auth.ok) return auth.response;
+
   const body = await req.json();
-  const { name, phone, email, document, notes, passportNumber, passportExpiry } = body;
+  const { name, phone, email, document, notes, passportNumber, passportExpiry, docType, group, address, city, birthDate } = body;
+  const extra = {
+    ...(docType !== undefined ? { docType: docType || null } : {}),
+    ...(group ? { group } : {}),
+    ...(address !== undefined ? { address: address || null } : {}),
+    ...(city !== undefined ? { city: city || null } : {}),
+    ...(birthDate !== undefined ? { birthDate: parseDate(birthDate) } : {}),
+  };
   const normalizedEmail = email?.trim().toLowerCase() || null;
 
   try {
     const client = await prisma.client.update({
       where: { id: params.id },
-      data: { name, phone: phone || null, email: normalizedEmail, document: document || null, notes: notes || null,
+      data: { name, phone: phone || null, email: normalizedEmail, document: document || null, notes: notes || null, ...extra,
         ...(passportNumber !== undefined ? { passportNumber: passportNumber?.trim() || null } : {}),
         ...(passportExpiry !== undefined ? { passportExpiry: parseDate(passportExpiry) } : {}),
       },
@@ -105,7 +114,10 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+  const auth = await requirePermission(req, 'anular');
+  if (!auth.ok) return auth.response;
+
   try {
     await prisma.client.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });

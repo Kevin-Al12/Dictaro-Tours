@@ -1,24 +1,35 @@
-// unitPrice se entiende como precio final por unidad (impuesto incluido), igual que
-// el resto del sistema (Product/Quote nunca separaron el ITBIS). Aquí se descompone
-// en subtotal + ITBIS para el documento fiscal.
-export function computeLineAmounts(unitPrice: number, quantity: number, itbisRate: number) {
-  const grossTotal = unitPrice * quantity;
-  const subtotal = itbisRate > 0 ? grossTotal / (1 + itbisRate) : grossTotal;
-  const itbis = grossTotal - subtotal;
-  return {
-    subtotal: Math.round(subtotal * 100) / 100,
-    itbis: Math.round(itbis * 100) / 100,
-    total: Math.round(grossTotal * 100) / 100,
-  };
+import { round2 } from './codes';
+
+export type TaxType = 'gravado' | 'exento' | 'hotel';
+
+export interface LineInput { unitPrice: number; quantity: number; discount?: number; taxType: TaxType }
+
+/**
+ * El precio se entiende como final (impuestos incluidos) y aquí se separa:
+ *  - gravado: tarifa / 1.18
+ *  - hotel:   tarifa / 1.28 (18% de ITBIS + 10% de ley, como la "Entrada de Facturas" del sistema viejo)
+ *  - exento:  sin impuesto
+ */
+export function computeLine({ unitPrice, quantity, discount = 0, taxType }: LineInput, itbisRate: number, serviceRate: number) {
+  const total = round2(unitPrice * quantity - discount);
+  if (taxType === 'exento') return { total, base: total, itbis: 0, serviceCharge: 0, taxed: 0, exempt: total };
+  const service = taxType === 'hotel' ? serviceRate : 0;
+  const raw = total / (1 + itbisRate + service);
+  const itbis = round2(raw * itbisRate);
+  const serviceCharge = round2(raw * service);
+  const base = round2(total - itbis - serviceCharge);
+  return { total, base, itbis, serviceCharge, taxed: base, exempt: 0 };
 }
 
-export function sumLineAmounts(lines: { subtotal: number; itbis: number; total: number }[]) {
-  return lines.reduce(
-    (acc, l) => ({
-      subtotal: Math.round((acc.subtotal + l.subtotal) * 100) / 100,
-      itbis: Math.round((acc.itbis + l.itbis) * 100) / 100,
-      total: Math.round((acc.total + l.total) * 100) / 100,
-    }),
-    { subtotal: 0, itbis: 0, total: 0 }
-  );
+export function sumLines(lines: (ReturnType<typeof computeLine> & { discount?: number })[]) {
+  const sum = (f: (l: (typeof lines)[number]) => number) => round2(lines.reduce((s, l) => s + f(l), 0));
+  return {
+    subtotal: sum((l) => l.base),
+    taxed: sum((l) => l.taxed),
+    exempt: sum((l) => l.exempt),
+    itbis: sum((l) => l.itbis),
+    serviceCharge: sum((l) => l.serviceCharge),
+    discount: sum((l) => l.discount ?? 0),
+    total: sum((l) => l.total),
+  };
 }

@@ -17,23 +17,22 @@ export async function POST(req: NextRequest) {
   const normalizedEmail = String(email).toLowerCase().trim();
   const passwordHash = await bcrypt.hash(password, 10);
 
-  const existing = await prisma.client.findUnique({ where: { email: normalizedEmail } });
+  const existing = await prisma.client.findUnique({ where: { email: normalizedEmail }, omit: { passwordHash: false } });
 
-  let client;
   if (existing) {
     if (existing.passwordHash) {
       return NextResponse.json({ error: 'Ya existe una cuenta con ese correo. Inicia sesión.' }, { status: 409 });
     }
-    // Ya tenía reservas como invitado con este correo: al registrarse, hereda ese historial.
-    client = await prisma.client.update({
-      where: { id: existing.id },
-      data: { passwordHash, name: name || existing.name, phone: phone || existing.phone },
-    });
-  } else {
-    client = await prisma.client.create({
-      data: { name, email: normalizedEmail, phone: phone || null, passwordHash },
-    });
+    // Hay historial de reservas o facturas con este correo. Sin verificar que el correo es suyo,
+    // dar acceso dejaría ver los datos de otra persona. Cuando haya envío de correos, aquí va el enlace.
+    return NextResponse.json(
+      { error: 'Ya tienes historial con la agencia. Escríbenos para activar tu acceso.' },
+      { status: 409 },
+    );
   }
+  const client = await prisma.client.create({
+    data: { name, email: normalizedEmail, phone: phone || null, passwordHash },
+  });
 
   const { token, maxAge } = await createClientSession(client.id);
   const res = NextResponse.json({ success: true, name: client.name }, { status: 201 });

@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requirePermission, requireSession } from '@/lib/adminRoles';
 import { prisma } from '@/lib/prisma';
 import { logAudit } from '@/lib/audit';
 import { formatPrice } from '@/lib/utils';
 
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
-  const quote = await prisma.quote.findUnique({
-    where: { id: params.id },
+export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+  const auth = await requireSession(req);
+  if (!auth.ok) return auth.response;
+
+  const quote = await prisma.quote.findFirst({
+    where: { id: params.id, companyId: auth.companyId },
     include: { client: true, items: true },
   });
   if (!quote) return NextResponse.json({ error: 'Cotización no encontrada' }, { status: 404 });
@@ -13,6 +17,9 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 }
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+  const auth = await requirePermission(req, 'ventas');
+  if (!auth.ok) return auth.response;
+
   const { status } = await req.json();
   const validStatuses = ['borrador', 'enviada', 'aceptada', 'vencida'];
 
@@ -22,7 +29,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
   try {
     const quote = await prisma.quote.update({
-      where: { id: params.id },
+      where: { id: params.id, companyId: auth.companyId },
       data: { status },
       include: { client: true, items: true },
     });
@@ -35,9 +42,12 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+  const auth = await requirePermission(req, 'anular');
+  if (!auth.ok) return auth.response;
+
   try {
-    await prisma.quote.delete({ where: { id: params.id } });
+    await prisma.quote.delete({ where: { id: params.id, companyId: auth.companyId } });
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: 'No se pudo eliminar la cotización' }, { status: 400 });

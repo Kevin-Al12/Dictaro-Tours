@@ -1,6 +1,6 @@
 export const ADMIN_SESSION_COOKIE = 'ditaros_admin_session';
 
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 días
+const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 horas
 
 function getSessionSecret(): string {
   const secret = process.env.NEXTAUTH_SECRET;
@@ -33,6 +33,7 @@ async function getHmacKey(): Promise<CryptoKey> {
 interface AdminSessionPayload {
   sub: string; // adminId
   role: string;
+  v?: number; // versión de sesión: permite cerrarlas desde el panel
   exp: number; // epoch ms
 }
 
@@ -41,10 +42,11 @@ interface AdminSessionPayload {
  * AdminUser autenticado. El propio token lleva la firma, así que no hace
  * falta guardar sesiones en la base de datos: el middleware solo la verifica.
  */
-export async function createAdminSession(adminId: string, role: string): Promise<{ token: string; maxAge: number }> {
+export async function createAdminSession(adminId: string, role: string, version = 0): Promise<{ token: string; maxAge: number }> {
   const payload: AdminSessionPayload = {
     sub: adminId,
     role,
+    v: version,
     exp: Date.now() + SESSION_TTL_SECONDS * 1000,
   };
   const payloadB64 = base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)));
@@ -58,7 +60,7 @@ export async function createAdminSession(adminId: string, role: string): Promise
  * Verifica un token de sesión de admin. Devuelve los datos del admin si la
  * firma es válida y no ha expirado, o null si no.
  */
-export async function verifyAdminSession(token: string | undefined | null): Promise<{ adminId: string; role: string } | null> {
+export async function verifyAdminSession(token: string | undefined | null): Promise<{ adminId: string; role: string; version: number } | null> {
   if (!token) return null;
   const [payloadB64, signatureB64] = token.split('.');
   if (!payloadB64 || !signatureB64) return null;
@@ -79,7 +81,7 @@ export async function verifyAdminSession(token: string | undefined | null): Prom
     if (typeof payload.exp !== 'number' || Date.now() > payload.exp) return null;
     if (!payload.sub || !payload.role) return null;
 
-    return { adminId: payload.sub, role: payload.role };
+    return { adminId: payload.sub, role: payload.role, version: payload.v ?? 0 };
   } catch {
     return null;
   }

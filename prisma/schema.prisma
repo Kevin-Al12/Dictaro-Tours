@@ -14,7 +14,7 @@ datasource db {
 
 model Product {
   id          String   @id @default(cuid())
-  code        String   @unique
+  code        String
   description String
   price       Float
   cost        Float    @default(0) // lo que cobra el proveedor; sirve para calcular la ganancia
@@ -24,6 +24,14 @@ model Product {
 
   quoteItems   QuoteItem[]
   invoiceItems InvoiceItem[]
+
+  companyId  String          @default("agencia")
+  taxType    String          @default("gravado") // gravado | exento | hotel (ITBIS + 10% de ley)
+  active     Boolean         @default(true)
+  trackStock Boolean         @default(false)
+  stockMoves StockMovement[]
+
+  @@unique([companyId, code])
 }
 
 model AdminUser {
@@ -37,34 +45,59 @@ model AdminUser {
 
   createdInvoices  Invoice[] @relation("InvoiceCreatedBy")
   paymentsReceived Payment[] @relation("PaymentReceivedBy")
+
+  active         Boolean   @default(true)
+  companies      String    @default("*") // "*" = todas, o ids separados por coma
+  sessionVersion Int       @default(0) // al subirlo se cierran las sesiones abiertas
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  commissionPct  Float     @default(0) // % sobre la ganancia de sus ventas
 }
 
 model Client {
-  id           String   @id @default(cuid())
-  name         String
-  phone        String?
-  email        String?  @unique
-  document     String?
+  id             String    @id @default(cuid())
+  name           String
+  phone          String?
+  email          String?   @unique
+  document       String?
   passportNumber String?
   passportExpiry DateTime? // para avisar antes de que venza si el cliente tiene viaje
-  notes        String?
-  passwordHash String?  // solo se define cuando el cliente se registra; null = registro "invitado" creado desde una reserva o por un admin
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  notes          String?
+  passwordHash   String? // solo se define cuando el cliente se registra; null = registro "invitado" creado desde una reserva o por un admin
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  quotes    Quote[]
-  bookings  Booking[]
-  invoices  Invoice[]
+  quotes   Quote[]
+  bookings Booking[]
+  invoices Invoice[]
+
+  docType       String? // cedula | rnc | pasaporte
+  group         String           @default("personal") // personal | agencia | corporativo
+  phone2        String?
+  address       String?
+  city          String?
+  birthDate     DateTime?
+  legacyCode    String? // código que tenía en ITMS Plus
+  receipts      Receipt[]
+  contracts     Contract[]
+  policies      Policy[]
+  advisories    Advisory[]
+  documents     ClientDocument[]
+  waterCustomer WaterCustomer?
+  bottleMoves   BottleMovement[]
+
+  @@index([name])
+  @@index([document])
 }
 
 model Quote {
-  id        String      @id @default(cuid())
-  number    Int         @unique
-  status    String      @default("borrador")
-  total     Float       @default(0)
+  id        String   @id @default(cuid())
+  number    Int
+  status    String   @default("borrador")
+  total     Float    @default(0)
   notes     String?
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   client    Client      @relation(fields: [clientId], references: [id])
   clientId  String
@@ -72,26 +105,31 @@ model Quote {
   invoice   Invoice?
   booking   Booking?    @relation(fields: [bookingId], references: [id])
   bookingId String?     @unique
+
+  companyId  String    @default("agencia")
+  validUntil DateTime?
+
+  @@unique([companyId, number])
 }
 
 model Invoice {
-  id          String    @id @default(cuid())
-  number      Int?      @unique       // se asigna solo al emitir (ver ruta /emit); null mientras está en borrador
-  ncfType     String?                 // placeholder hasta definir proveedor de e-CF con la dueña
-  ncfNumber   String?                 // placeholder: NCF o trackId real cuando se integre un proveedor
-  status      String    @default("borrador") // borrador | emitida | pagada_parcial | pagada | anulada
-  issueDate   DateTime  @default(now())
-  dueDate     DateTime?
-  currency    String    @default("DOP")
-  subtotal    Float     @default(0)
-  itbis       Float     @default(0)
-  total       Float     @default(0)
-  amountPaid  Float     @default(0)
-  notes       String?
-  voidReason  String?
-  voidedAt    DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id         String    @id @default(cuid())
+  number     Int? // se asigna solo al emitir (ver ruta /emit); null mientras está en borrador
+  ncfType    String? // placeholder hasta definir proveedor de e-CF con la dueña
+  ncfNumber  String? // placeholder: NCF o trackId real cuando se integre un proveedor
+  status     String    @default("borrador") // borrador | emitida | pagada_parcial | pagada | anulada
+  issueDate  DateTime  @default(now())
+  dueDate    DateTime?
+  currency   String    @default("DOP")
+  subtotal   Float     @default(0)
+  itbis      Float     @default(0)
+  total      Float     @default(0)
+  amountPaid Float     @default(0)
+  notes      String?
+  voidReason String?
+  voidedAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   client      Client        @relation(fields: [clientId], references: [id])
   clientId    String
@@ -101,36 +139,64 @@ model Invoice {
   payments    Payment[]
   createdBy   AdminUser?    @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
   createdById String?
+
+  companyId        String               @default("agencia")
+  kind             String               @default("factura") // factura | nota_credito
+  docType          String               @default("B02") // B01 | B02 | B14 | B15 | B04 | INT (interno)
+  ncfExpiresAt     DateTime?
+  clientDocument   String? // RNC o cédula tal como salió en la factura
+  exchangeRate     Float                @default(1)
+  taxed            Float                @default(0)
+  exempt           Float                @default(0)
+  serviceCharge    Float                @default(0)
+  discount         Float                @default(0)
+  isTest           Boolean              @default(false) // emitida en modo prueba: no cuenta para la DGII
+  origin           String? // hotel | seguro | asesoria | agua | solar
+  relatedInvoice   Invoice?             @relation("CreditNotes", fields: [relatedInvoiceId], references: [id])
+  relatedInvoiceId String?
+  creditNotes      Invoice[]            @relation("CreditNotes")
+  applications     ReceiptApplication[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
 }
 
 model InvoiceItem {
-  id          String   @id @default(cuid())
+  id          String @id @default(cuid())
   description String
   unitPrice   Float
-  unitCost    Float    @default(0)
-  quantity    Int      @default(1)
-  itbisRate   Float    @default(0)
+  unitCost    Float  @default(0)
+  quantity    Int    @default(1)
+  itbisRate   Float  @default(0)
   subtotal    Float
 
-  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  invoiceId   String
-  product     Product? @relation(fields: [productId], references: [id])
-  productId   String?
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceId String
+  product   Product? @relation(fields: [productId], references: [id])
+  productId String?
+
+  taxType       String @default("gravado")
+  itbis         Float  @default(0)
+  serviceCharge Float  @default(0)
+  discount      Float  @default(0)
 }
 
 model Payment {
-  id           String    @id @default(cuid())
-  amount       Float
-  method       String                 // efectivo | transferencia | tarjeta | cheque
-  reference    String?
-  receivedAt   DateTime  @default(now())
-  notes        String?
-  createdAt    DateTime  @default(now())
+  id         String   @id @default(cuid())
+  amount     Float
+  method     String // efectivo | transferencia | tarjeta | cheque
+  reference  String?
+  receivedAt DateTime @default(now())
+  notes      String?
+  createdAt  DateTime @default(now())
 
   invoice      Invoice    @relation(fields: [invoiceId], references: [id])
   invoiceId    String
   receivedBy   AdminUser? @relation("PaymentReceivedBy", fields: [receivedById], references: [id])
   receivedById String?
+
+  receipt   Receipt? @relation(fields: [receiptId], references: [id])
+  receiptId String?
 }
 
 model CompanySettings {
@@ -139,37 +205,37 @@ model CompanySettings {
   rnc         String?
   address     String?
   itbisRate   Float    @default(0.18)
-  ncfProvider String?                 // null mientras no se defina con la dueña
+  ncfProvider String? // null mientras no se defina con la dueña
   logoUrl     String?
   updatedAt   DateTime @updatedAt
 }
 
 model Destination {
-  id                String   @id
-  slug              String   @unique
-  name              String
-  country           String
-  continent         String
-  shortDescription  String
-  description       String
-  image             String
-  gallery           Json
-  price             Float
-  originalPrice     Float?
-  duration          String
-  departureDates    Json
-  includes          Json
-  excludes          Json
-  highlights        Json
-  rating            Float    @default(0)
-  reviews           Int      @default(0)
-  available         Int      @default(0)
-  featured          Boolean  @default(false)
-  tag               String?
-  lat               Float
-  lng               Float
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id               String   @id
+  slug             String   @unique
+  name             String
+  country          String
+  continent        String
+  shortDescription String
+  description      String
+  image            String
+  gallery          Json
+  price            Float
+  originalPrice    Float?
+  duration         String
+  departureDates   Json
+  includes         Json
+  excludes         Json
+  highlights       Json
+  rating           Float    @default(0)
+  reviews          Int      @default(0)
+  available        Int      @default(0)
+  featured         Boolean  @default(false)
+  tag              String?
+  lat              Float
+  lng              Float
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 
 model Hotel {
@@ -212,41 +278,41 @@ model Excursion {
 }
 
 model Booking {
-  id            String   @id @default(cuid())
-  type          String   // "booking" | "quote"
-  itemType      String   // "destino" | "hotel" | "excursion"
+  id            String    @id @default(cuid())
+  type          String // "booking" | "quote"
+  itemType      String // "destino" | "hotel" | "excursion"
   itemLabel     String
   date          String?
-  passengers    Int      @default(1)
-  total         Float    @default(0)
-  status        String   @default("pendiente") // "pendiente" | "confirmada" | "cancelada" | "completada"
-  supplier      String?  // hotel, aerolínea u operador que presta el servicio
-  locator       String?  // localizador o número de confirmación del proveedor
+  passengers    Int       @default(1)
+  total         Float     @default(0)
+  status        String    @default("pendiente") // "pendiente" | "confirmada" | "cancelada" | "completada"
+  supplier      String? // hotel, aerolínea u operador que presta el servicio
+  locator       String? // localizador o número de confirmación del proveedor
   voucherSentAt DateTime?
   notes         String?
   customerName  String
   customerEmail String
   customerPhone String
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  client        Client?  @relation(fields: [clientId], references: [id])
-  clientId      String?
-  quote         Quote?
+  client   Client? @relation(fields: [clientId], references: [id])
+  clientId String?
+  quote    Quote?
 }
 
 model QuoteItem {
-  id          String  @id @default(cuid())
+  id          String @id @default(cuid())
   description String
   unitPrice   Float
-  unitCost    Float   @default(0)
-  quantity    Int     @default(1)
+  unitCost    Float  @default(0)
+  quantity    Int    @default(1)
   subtotal    Float
 
-  quote       Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  quoteId     String
-  product     Product? @relation(fields: [productId], references: [id])
-  productId   String?
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  quoteId   String
+  product   Product? @relation(fields: [productId], references: [id])
+  productId String?
 }
 
 // Bitácora de cambios: solo se agregan registros, nunca se editan ni se borran.
@@ -254,6 +320,409 @@ model AuditLog {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
   actorName String
-  action    String   // ej. "pago.registrado", "factura.emitida"
+  action    String // ej. "pago.registrado", "factura.emitida"
   detail    String
+
+  companyId String?
+}
+
+// ── Núcleo multiempresa ──
+
+model Company {
+  id          String   @id // agencia | bienes-raices | agua | ...
+  name        String
+  kind        String // agencia | inmuebles | agua
+  legalName   String?
+  rnc         String?
+  address     String?
+  phone       String?
+  email       String?
+  itbisRate   Float    @default(0.18)
+  serviceRate Float    @default(0.10)
+  logoUrl     String?
+  testMode    Boolean  @default(true) // en prueba usa secuencias de ensayo
+  active      Boolean  @default(true)
+  sort        Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model NcfSequence {
+  id        String    @id @default(cuid())
+  companyId String
+  type      String
+  label     String
+  next      Int       @default(1)
+  last      Int? // null = sin límite
+  expiresAt DateTime?
+  alertAt   Int       @default(10)
+  active    Boolean   @default(true)
+  isTest    Boolean   @default(false)
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([companyId, type, isTest])
+}
+
+model ExchangeRate {
+  id        String   @id @default(cuid())
+  date      DateTime @default(now())
+  value     Float
+  notes     String?
+  createdAt DateTime @default(now())
+}
+
+model Receipt {
+  id           String    @id @default(cuid())
+  companyId    String
+  number       Int
+  date         DateTime  @default(now())
+  concept      String
+  currency     String    @default("DOP")
+  exchangeRate Float     @default(1)
+  cash         Float     @default(0)
+  transfer     Float     @default(0)
+  card         Float     @default(0)
+  check        Float     @default(0)
+  reference    String?
+  lateFee      Float     @default(0) // parte del recibo que es mora
+  total        Float
+  applied      Float     @default(0)
+  status       String    @default("activo") // activo | anulado
+  voidReason   String?
+  voidedAt     DateTime?
+  createdById  String?
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+
+  client       Client               @relation(fields: [clientId], references: [id])
+  clientId     String
+  applications ReceiptApplication[]
+  payments     Payment[]
+
+  @@unique([companyId, number])
+  @@index([companyId, date])
+}
+
+// A qué se aplicó cada recibo. Se conserva aunque el recibo se anule.
+model ReceiptApplication {
+  id            String       @id @default(cuid())
+  amount        Float
+  receipt       Receipt      @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  receiptId     String
+  invoice       Invoice?     @relation(fields: [invoiceId], references: [id])
+  invoiceId     String?
+  installment   Installment? @relation(fields: [installmentId], references: [id])
+  installmentId String?
+}
+
+model CashClose {
+  id          String   @id @default(cuid())
+  companyId   String
+  day         String // AAAA-MM-DD
+  opening     Float    @default(0)
+  expected    Float    @default(0)
+  counted     Float    @default(0)
+  expectedUsd Float    @default(0)
+  countedUsd  Float    @default(0)
+  counts      Json
+  difference  Float    @default(0)
+  notes       String?
+  closedBy    String?
+  createdAt   DateTime @default(now())
+
+  @@unique([companyId, day])
+}
+
+model Expense {
+  id           String   @id @default(cuid())
+  companyId    String
+  number       Int      @default(0)
+  date         DateTime @default(now())
+  kind         String   @default("compra") // compra | egreso | caja_chica
+  category     String   @default("02") // tipo de gasto del formato 606
+  concept      String
+  supplierName String?
+  supplierDoc  String?
+  ncf          String?
+  subtotal     Float    @default(0)
+  itbis        Float    @default(0)
+  total        Float
+  method       String   @default("efectivo")
+  status       String   @default("activo") // activo | anulado
+  createdBy    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([companyId, date])
+}
+
+model PendingItem {
+  id        String    @id @default(cuid())
+  companyId String? // null = todas
+  area      String
+  title     String
+  detail    String?
+  who       String    @default("Administradora")
+  priority  String    @default("media") // alta | media | baja
+  dueDate   DateTime?
+  status    String    @default("pendiente") // pendiente | recibido
+  answer    String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model MessageLog {
+  id        String   @id @default(cuid())
+  companyId String
+  key       String // identifica el aviso para no repetirlo
+  toName    String
+  phone     String?
+  body      String
+  sentBy    String?
+  createdAt DateTime @default(now())
+
+  @@index([companyId, key])
+}
+
+model ClientDocument {
+  id         String   @id @default(cuid())
+  name       String
+  mime       String
+  size       Int
+  storedName String
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId   String
+}
+
+// ── Bienes raíces ──
+
+model Project {
+  id          String   @id @default(cuid())
+  companyId   String   @default("bienes-raices")
+  code        String
+  name        String
+  legalEntity String? // SRL dueña del proyecto
+  location    String?
+  notes       String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lots        Lot[]
+
+  @@unique([companyId, code])
+}
+
+model Lot {
+  id        String     @id @default(cuid())
+  companyId String     @default("bienes-raices")
+  code      String // "14 F"
+  block     String? // manzana
+  cadastre  String?
+  parcel    String?
+  area      Float? // m²
+  price     Float      @default(0)
+  status    String     @default("disponible") // disponible | reservado | vendido | por_confirmar
+  north     String?
+  south     String?
+  east      String?
+  west      String?
+  notes     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  project   Project    @relation(fields: [projectId], references: [id])
+  projectId String
+  contracts Contract[]
+}
+
+model Prospect {
+  id        String    @id @default(cuid())
+  companyId String    @default("bienes-raices")
+  name      String
+  phone     String?
+  email     String?
+  interest  String?
+  stage     String    @default("interesado") // interesado | visita | reserva | contrato | perdido
+  seller    String?
+  nextDate  DateTime?
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Contract {
+  id             String        @id @default(cuid())
+  companyId      String        @default("bienes-raices")
+  number         Int
+  date           DateTime      @default(now())
+  seller         String?
+  price          Float
+  separation     Float         @default(0)
+  downPayment    Float         @default(0) // inicial completo, incluye la separación
+  financed       Float         @default(0)
+  installmentsNo Int           @default(0)
+  annualRate     Float         @default(0) // interés anual, 0.12 = 12%
+  monthlyPayment Float         @default(0)
+  lateFeePct     Float         @default(0) // mora mensual
+  graceDays      Int           @default(5)
+  status         String        @default("activo") // activo | saldado | cancelado
+  notes          String?
+  signToken      String?       @unique
+  signedName     String?
+  signedAt       DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  lot            Lot           @relation(fields: [lotId], references: [id])
+  lotId          String
+  client         Client        @relation(fields: [clientId], references: [id])
+  clientId       String
+  installments   Installment[]
+
+  @@unique([companyId, number])
+}
+
+model Installment {
+  id           String               @id @default(cuid())
+  number       Int
+  kind         String               @default("cuota") // separacion | inicial | cuota | saldo_anterior
+  dueDate      DateTime
+  capital      Float
+  interest     Float                @default(0)
+  amount       Float
+  paid         Float                @default(0)
+  contract     Contract             @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contractId   String
+  applications ReceiptApplication[]
+
+  @@index([contractId, dueDate])
+}
+
+// ── Seguros, asesorías y visas ──
+
+model InsurancePlan {
+  id        String   @id @default(cuid())
+  companyId String   @default("agencia")
+  name      String
+  insurer   String?
+  coverage  String?
+  price     Float    @default(0)
+  cost      Float    @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  policies  Policy[]
+}
+
+model Policy {
+  id          String         @id @default(cuid())
+  companyId   String         @default("agencia")
+  policyNo    String?
+  startDate   DateTime
+  endDate     DateTime
+  destination String?
+  travelers   String?
+  premium     Float          @default(0)
+  cost        Float          @default(0)
+  status      String         @default("cotizada") // cotizada | activa | vencida | cancelada
+  invoiceId   String?
+  notes       String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  client      Client         @relation(fields: [clientId], references: [id])
+  clientId    String
+  plan        InsurancePlan? @relation(fields: [planId], references: [id])
+  planId      String?
+}
+
+model Advisory {
+  id            String    @id @default(cuid())
+  companyId     String    @default("agencia")
+  service       String
+  appointmentAt DateTime
+  passport      String?
+  applicationNo String?
+  travelDate    DateTime?
+  vacDate       DateTime? // cita en el centro de solicitudes
+  consulateDate DateTime?
+  status        String    @default("en_agenda") // en_agenda | confirmada | realizada | no_realizada | reprogramada | cancelada
+  amount        Float     @default(0)
+  invoiceId     String?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  client        Client    @relation(fields: [clientId], references: [id])
+  clientId      String
+}
+
+model VisaForm {
+  id          String    @id @default(cuid())
+  companyId   String    @default("agencia")
+  type        String // DS160 | SCHENGEN | CANADA
+  token       String    @unique
+  name        String
+  phone       String?
+  email       String?
+  status      String    @default("enviado") // enviado | en_progreso | completado | presentado | cerrado
+  data        Json
+  submittedAt DateTime?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// ── Agua ──
+
+model WaterRoute {
+  id        String          @id @default(cuid())
+  companyId String          @default("agua")
+  name      String
+  day       String?
+  driver    String?
+  notes     String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  customers WaterCustomer[]
+}
+
+model WaterCustomer {
+  id        String      @id @default(cuid())
+  companyId String      @default("agua")
+  address   String?
+  frequency String?
+  notes     String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  client    Client      @relation(fields: [clientId], references: [id])
+  clientId  String      @unique
+  route     WaterRoute? @relation(fields: [routeId], references: [id])
+  routeId   String?
+}
+
+model StockMovement {
+  id        String   @id @default(cuid())
+  companyId String   @default("agua")
+  type      String // produccion | compra | venta | ajuste | anulacion
+  quantity  Int // positivo entra, negativo sale
+  note      String?
+  refId     String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id])
+  productId String
+}
+
+// Botellones prestados: entregados suma, devueltos resta.
+model BottleMovement {
+  id        String   @id @default(cuid())
+  companyId String   @default("agua")
+  delivered Int      @default(0)
+  returned  Int      @default(0)
+  note      String?
+  refId     String?
+  createdAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id])
+  clientId  String
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireRole } from '@/lib/adminRoles';
+import { requireSession } from '@/lib/adminRoles';
 import { formatPrice } from '@/lib/utils';
 
 // Tablero de ventas: cada viaje avanza de cotización → aceptada → reservada → facturada.
@@ -50,20 +50,21 @@ function shortDay(iso: string) {
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export async function GET(req: NextRequest) {
-  const auth = await requireRole(req, ['owner', 'admin', 'vendedor']);
+  const auth = await requireSession(req);
   if (!auth.ok) return auth.response;
+  const { companyId } = auth;
 
   const now = Date.now();
   const since = new Date(now - 30 * DAY);
 
   const [openQuotes, acceptedQuotes, bookings, invoices] = await Promise.all([
     prisma.quote.findMany({
-      where: { status: { in: ['borrador', 'enviada'] } },
+      where: { companyId, status: { in: ['borrador', 'enviada'] } },
       include: { client: true, items: true, booking: true },
       orderBy: { updatedAt: 'desc' },
     }),
     prisma.quote.findMany({
-      where: { status: 'aceptada', invoice: null },
+      where: { companyId, status: 'aceptada', invoice: null },
       include: { client: true, items: true, booking: true },
       orderBy: { updatedAt: 'desc' },
     }),
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
       orderBy: { date: 'asc' },
     }),
     prisma.invoice.findMany({
-      where: { status: { in: ['emitida', 'pagada_parcial', 'pagada'] }, issueDate: { gte: since } },
+      where: { companyId, status: { in: ['emitida', 'pagada_parcial', 'pagada'] }, issueDate: { gte: since } },
       include: { client: true, items: true },
       orderBy: { issueDate: 'desc' },
     }),

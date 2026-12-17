@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/adminRoles';
 import { prisma } from '@/lib/prisma';
 import { findOrCreateClient } from '@/lib/clientLink';
 import { createQuoteFromBooking, MANUAL_CONVERT_NOTE } from '@/lib/bookingToQuote';
 
-export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+  const auth = await requirePermission(req, 'ventas');
+  if (!auth.ok) return auth.response;
+
   const booking = await prisma.booking.findUnique({ where: { id: params.id }, include: { quote: true } });
   if (!booking) {
     return NextResponse.json({ error: 'Reserva no encontrada' }, { status: 404 });

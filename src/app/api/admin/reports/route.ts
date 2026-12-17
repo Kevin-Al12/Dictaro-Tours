@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireRole } from '@/lib/adminRoles';
+import { NOT_OPENING } from '@/lib/services/invoices';
+import { requirePermission } from '@/lib/adminRoles';
 
 // Estados que cuentan como venta facturada.
 const BILLED = ['emitida', 'pagada_parcial', 'pagada'];
@@ -25,8 +26,9 @@ function currentMonthKey() {
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await requireRole(req, ['owner', 'admin']);
+  const auth = await requirePermission(req, 'reportes');
   if (!auth.ok) return auth.response;
+  const { companyId } = auth;
 
   const param = req.nextUrl.searchParams.get('month');
   const monthKey = param && /^\d{4}-(0[1-9]|1[0-2])$/.test(param) ? param : currentMonthKey();
@@ -38,7 +40,7 @@ export async function GET(req: NextRequest) {
 
   const [invoices, payments] = await Promise.all([
     prisma.invoice.findMany({
-      where: { status: { in: BILLED }, issueDate: { gte: sixStart, lt: end } },
+      where: { companyId, ...NOT_OPENING, status: { in: BILLED }, issueDate: { gte: sixStart, lt: end } },
       include: {
         client: { select: { name: true } },
         createdBy: { select: { name: true } },
@@ -47,15 +49,15 @@ export async function GET(req: NextRequest) {
       orderBy: { issueDate: 'asc' },
     }),
     prisma.payment.findMany({
-      where: { receivedAt: { gte: start, lt: end }, invoice: { status: { not: 'anulada' } } },
+      where: { receivedAt: { gte: start, lt: end }, invoice: { companyId, status: { not: 'anulada' } } },
       select: { amount: true, method: true },
     }),
   ]);
 
   const costOf = (inv: (typeof invoices)[number]) =>
-    inv.items.reduce((s, it) => s + (it.unitCost ?? 0) * it.quantity, 0);
+    inv.items.reduce((s, it) => s + (it.unitCost ?? 0) * it.quantity, 0) * inv.exchangeRate;
   // Se reporta sin ITBIS: el impuesto no es ingreso de la agencia.
-  const soldOf = (inv: (typeof invoices)[number]) => inv.subtotal;
+  const soldOf = (inv: (typeof invoices)[number]) => inv.subtotal * inv.exchangeRate;
 
   // Últimos 6 meses
   const months: { month: string; total: number; profit: number }[] = [];
@@ -88,7 +90,7 @@ export async function GET(req: NextRequest) {
     bySeller.set(seller, (bySeller.get(seller) ?? 0) + sold);
     for (const it of inv.items) {
       const cat = it.product?.category || 'Otros';
-      byCategory.set(cat, (byCategory.get(cat) ?? 0) + it.subtotal);
+      byCategory.set(cat, (byCategory.get(cat) ?? 0) + it.subtotal * inv.exchangeRate);
     }
     const profit = sold - c;
     return {

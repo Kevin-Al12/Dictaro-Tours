@@ -9,9 +9,8 @@ import { getAdminSession } from './adminRoles';
 export async function logAudit(req: NextRequest, action: string, detail: string) {
   try {
     const session = await getAdminSession(req);
-    const admin = session ? await prisma.adminUser.findUnique({ where: { id: session.adminId }, select: { name: true } }) : null;
-    await prisma.auditLog.create({ data: { actorName: admin?.name ?? 'Sistema', action, detail } });
-  } catch {
-    // La bitácora es informativa; no bloquea la operación.
+    await prisma.auditLog.create({ data: { actorName: session?.name ?? 'Sistema', action, detail, companyId: session?.companyId ?? null } });
+  } catch (err) {
+    console.error('No se pudo escribir en la bitácora', err);
   }
 }

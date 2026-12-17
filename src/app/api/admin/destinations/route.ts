@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requirePermission, requireSession } from '@/lib/adminRoles';
 import { prisma } from '@/lib/prisma';
 import { isUniqueConstraintError } from '@/lib/prismaErrors';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireSession(req);
+  if (!auth.ok) return auth.response;
+
   const destinations = await prisma.destination.findMany({ orderBy: { createdAt: 'desc' } });
   return NextResponse.json({ destinations });
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requirePermission(req, 'catalogo');
+  if (!auth.ok) return auth.response;
+
   const body = await req.json();
   const { slug, name, country, continent, price } = body;
 

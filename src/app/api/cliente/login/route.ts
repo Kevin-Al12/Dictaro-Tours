@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Correo y contraseña son requeridos' }, { status: 400 });
   }
 
-  const client = await prisma.client.findUnique({ where: { email: String(email).toLowerCase().trim() } });
+  const client = await prisma.client.findUnique({ where: { email: String(email).toLowerCase().trim() }, omit: { passwordHash: false } });
 
   // Mismo mensaje exista o no la cuenta / tenga o no contraseña, para no revelar qué correos están registrados.
   if (!client || !client.passwordHash) {
