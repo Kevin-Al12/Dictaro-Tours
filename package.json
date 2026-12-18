@@ -10,7 +10,8 @@
     "probar": "node scripts/probar.mjs",
     "datos:base": "node scripts/seed-base.mjs",
     "datos:ejemplo": "node scripts/seed-demo.mjs",
-    "datos:borrar-ejemplo": "node scripts/seed-demo.mjs --borrar"
+    "datos:borrar-ejemplo": "node scripts/seed-demo.mjs --borrar",
+    "render:build": "prisma generate && prisma db push --skip-generate && node scripts/seed-base.mjs && node scripts/seed-demo.mjs && node scripts/create-admin.mjs \"$DEMO_EMAIL\" \"$DEMO_PASSWORD\" \"Srta. Alcántara\" owner && next build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
