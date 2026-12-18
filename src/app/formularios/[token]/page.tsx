@@ -48,6 +48,12 @@ export default function VisaFormPage({ params }: { params: { token: string } }) 
         <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={spec.sections.length}><div className="h-full bg-[#c41e2c]" style={{ width: `${((step + 1) / spec.sections.length) * 100}%` }} /></div>
         <h2 className="mb-4 mt-5 font-bold">{section.title}</h2>
         <div className="flex flex-col gap-4">{section.fields.map((f) => <label key={f.key} className="text-sm font-medium">{f.label}{f.required && <span className="text-red-600"> *</span>}{input(f)}</label>)}</div>
+        {last && spec.bring?.length ? (
+          <div className="mt-5 rounded-lg bg-gray-50 p-4 text-sm">
+            <p className="font-bold">Traer en físico a la agencia</p>
+            <ul className="mt-2 list-disc pl-5 text-gray-700">{spec.bring.map((b) => <li key={b}>{b}</li>)}</ul>
+          </div>
+        ) : null}
         {last && <label className="mt-5 flex items-start gap-2 text-sm"><input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />Autorizo a la agencia a usar estos datos solo para tramitar mi visa.</label>}
         {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
         <div className="mt-6 flex gap-3">

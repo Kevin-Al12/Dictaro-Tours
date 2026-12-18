@@ -13,9 +13,13 @@ const once = (model, id, data) => prisma[model].upsert({ where: { id }, update: 
 
 // ── Empresas ──
 const old = await prisma.companySettings.findFirst();
-await once('company', 'agencia', { name: "D'Itaros Tours", kind: 'agencia', legalName: old?.legalName ?? "D'Itaros Tours", rnc: old?.rnc, address: old?.address, logoUrl: old?.logoUrl, itbisRate: old?.itbisRate ?? 0.18, sort: 0 });
-await once('company', 'bienes-raices', { name: 'Bienes Raíces', kind: 'inmuebles', sort: 1 });
-await once('company', 'agua', { name: 'Agua La Castellana', kind: 'agua', sort: 2 });
+await once('company', 'agencia', { name: "D'Itaros Tours", kind: 'agencia', legalName: old?.legalName ?? "D'Itaros Tours", rnc: old?.rnc, address: old?.address, logoUrl: old?.logoUrl ?? '/images/empresas/ditaros-tours.png', itbisRate: old?.itbisRate ?? 0.18, sort: 0 });
+await once('company', 'bienes-raices', { name: 'Bienes Raíces', kind: 'inmuebles', logoUrl: '/images/empresas/bienes-raices.png', sort: 1 });
+await once('company', 'agua', { name: 'Agua La Castellana', kind: 'agua', logoUrl: '/images/empresas/agua-la-castellana.png', sort: 2 });
+// Logos: solo se ponen si la empresa todavía no tiene uno.
+for (const [id, logoUrl] of [['agencia', '/images/empresas/ditaros-tours.png'], ['bienes-raices', '/images/empresas/bienes-raices.png'], ['agua', '/images/empresas/agua-la-castellana.png']]) {
+  await prisma.company.updateMany({ where: { id, OR: [{ logoUrl: null }, { logoUrl: '' }] }, data: { logoUrl } });
+}
 
 // ── Comprobantes ── las de prueba se usan ya; las reales esperan al contador.
 const LABEL = { B01: 'Factura de crédito fiscal', B02: 'Factura de consumo', B04: 'Nota de crédito', B14: 'Régimen especial', B15: 'Gubernamental' };

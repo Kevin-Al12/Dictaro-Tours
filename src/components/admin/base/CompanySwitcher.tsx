@@ -11,7 +11,13 @@ const MARK: Record<CompanyRef['kind'], { text: string; color: string }> = {
   agua: { text: 'AC', color: '#2a7d8c' },
 };
 
-function Mark({ kind }: { kind: CompanyRef['kind'] }) {
+function Mark({ kind, logo }: { kind: CompanyRef['kind']; logo?: string | null }) {
+  if (logo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={logo} alt="" aria-hidden="true" className="h-[34px] w-[34px] shrink-0 rounded-[9px] bg-white object-contain p-0.5" />
+    );
+  }
   return (
     <span className="admin-display grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] font-bold text-white" style={{ background: MARK[kind].color, fontSize: kind === 'agencia' ? 19 : 13 }} aria-hidden="true">
       {MARK[kind].text}
@@ -41,7 +47,7 @@ export default function CompanySwitcher() {
         type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={open} disabled={companies.length < 2}
         className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors enabled:hover:bg-white/[.06]"
       >
-        {company ? <Mark kind={company.kind} /> : <span className="h-[34px] w-[34px]" />}
+        {company ? <Mark kind={company.kind} logo={company.logoUrl} /> : <span className="h-[34px] w-[34px]" />}
         <span className="min-w-0 flex-1">
           <b className="admin-display block text-base leading-tight">{company?.name ?? ' '}</b>
           <small className="block text-[11px]" style={{ color: 'var(--a-navy-muted)' }}>{company ? KIND_LABEL[company.kind] : ' '}</small>
@@ -53,7 +59,7 @@ export default function CompanySwitcher() {
           {companies.map((c) => (
             <li key={c.id} role="option" aria-selected={c.id === company?.id}>
               <button type="button" onClick={() => { setOpen(false); setCompany(c.id); }} className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-[var(--a-surface-2)]">
-                <Mark kind={c.kind} />
+                <Mark kind={c.kind} logo={c.logoUrl} />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[13px]">{c.name}</b>
                   <small className="block text-[11px]" style={{ color: 'var(--a-muted)' }}>{KIND_LABEL[c.kind]}</small>
