@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import type { AdminContext } from '@/lib/adminRoles';
 import { logAudit } from '@/lib/audit';
+import { ensureTemplates } from '@/lib/formTemplates';
 import { parseDay, round2 } from '@/lib/codes';
 import { can } from '@/lib/adminRoleConstants';
 import type { Resource } from '@/lib/resources';
@@ -85,8 +86,10 @@ async function rules(name: string, data: Record<string, unknown>, companyId: str
     const a = (data.startDate ?? current?.startDate) as Date, b = (data.endDate ?? current?.endDate) as Date;
     if (b < a) throw new AppError('La fecha hasta debe ser después de la fecha desde');
   }
+  if (name === 'plantillas') throw new AppError('Los formularios se cambian desde "Administrar formularios"');
   if (name === 'formularios' && !current) {
-    if (!['DS160', 'SCHENGEN', 'CANADA'].includes(String(data.type))) throw new AppError('Elige el formulario');
+    await ensureTemplates(companyId);
+    if (!data.type || !(await prisma.formTemplate.findFirst({ where: { id: String(data.type), companyId } }))) throw new AppError('Elige el formulario');
     Object.assign(data, { token: randomBytes(24).toString('base64url'), data: {}, status: 'enviado' });
   }
   if (name === 'solares' && current?.status === 'vendido' && data.status && data.status !== 'vendido') {

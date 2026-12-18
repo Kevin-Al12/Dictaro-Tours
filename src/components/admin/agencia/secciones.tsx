@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ClipboardList, Copy, Eye, MessageCircle, Printer, Receipt, ShieldCheck, Stamp, Umbrella } from 'lucide-react';
+import { ClipboardList, Copy, Eye, ListChecks, MessageCircle, Printer, Receipt, ShieldCheck, Stamp, Umbrella } from 'lucide-react';
 import toast from 'react-hot-toast';
 import AdminModal from '@/components/admin/base/AdminModal';
 import { useAdminTab } from '@/components/admin/base/AdminTabContext';
@@ -10,7 +10,10 @@ import { IconButton, Notice, Pill, Who, type Tone } from '@/components/admin/bas
 import { api } from '@/lib/adminFetch';
 import { waLink } from '@/lib/codes';
 import { formatPrice, formatShortDate } from '@/lib/utils';
-import { VISA_FORMS } from '@/lib/visaForms';
+import Flag from '@/components/ui/Flag';
+import { useApi } from '@/hooks/useApi';
+import { can } from '@/lib/adminRoleConstants';
+import type { VisaFormSpec } from '@/lib/visaForms';
 
 const opts = (o: Record<string, { label: string }>) => Object.entries(o).map(([value, s]) => ({ value, label: s.label }));
 type States = Record<string, { label: string; tone: Tone }>;
@@ -97,20 +100,29 @@ export function Advisories() {
 const FORM: States = { enviado: { label: 'Esperando al cliente', tone: 'mute' }, en_progreso: { label: 'A medias', tone: 'warn' }, completado: { label: 'Completado', tone: 'ok' }, presentado: { label: 'Presentado', tone: 'info' }, cerrado: { label: 'Cerrado', tone: 'mute' } };
 
 export function VisaForms() {
+  const { setTab, me } = useAdminTab();
   const [viewing, setViewing] = useState<Row | null>(null);
   const url = (r: Row) => `${window.location.origin}/formularios/${r.token}`;
+  const { data: list } = useApi<{ records: Row[] }>('/api/admin/r/plantillas?all=1');
+  const { data: spec } = useApi<{ template: VisaFormSpec }>(viewing ? `/api/admin/form-templates/${viewing.type}` : null);
+  const nameOf = (type: string) => list?.records.find((t) => t.id === type)?.name ?? type;
   return (
     <>
       <CrudPanel config={{
         resource: 'formularios', title: 'Formularios de visa', subtitle: 'El cliente los llena desde su teléfono con un enlace.', singular: 'formulario', newLabel: 'Enviar formulario', icon: Stamp, empty: 'Aún no se ha enviado ningún formulario.', write: 'ventas', canDelete: true,
         filter: { key: 'status', options: opts(FORM) },
-        top: <Notice tone="info">Recoge los datos que se necesitan para llenar la solicitud oficial del consulado; no la sustituye. Para que el cliente lo reciba, primero el sistema tiene que estar publicado en línea.</Notice>,
+        top: (
+          <>
+            <Notice tone="info">Recoge los datos que se necesitan para llenar la solicitud oficial del consulado; no la sustituye. Para que el cliente lo reciba, primero el sistema tiene que estar publicado en línea.</Notice>
+            <div><button type="button" className="admin-btn" onClick={() => setTab('formtemplates')}><ListChecks className="h-4 w-4" />{can(me?.role, 'config') ? 'Ver y editar las preguntas' : 'Ver las preguntas'}</button></div>
+          </>
+        ),
         columns: [
-          { label: 'Cliente', cell: (r) => <Who name={r.name} detail={r.phone} /> }, { label: 'Formulario', cell: (r) => VISA_FORMS[r.type]?.name ?? r.type },
+          { label: 'Cliente', cell: (r) => <Who name={r.name} detail={r.phone} /> }, { label: 'Formulario', cell: (r) => <span className="flex items-center gap-2"><Flag code={list?.records.find((t) => t.id === r.type)?.flag} />{nameOf(r.type)}</span> },
           { label: 'Estado', cell: (r) => <StatePill s={FORM} v={r.status} /> }, { label: 'Creado', cell: (r) => <span className="nowrap">{formatShortDate(r.createdAt)}</span> },
         ],
         actions: (r) => {
-          const wa = waLink(r.phone, `Hola ${r.name}, por favor llene este formulario para su ${VISA_FORMS[r.type]?.name}: ${url(r)}`);
+          const wa = waLink(r.phone, `Hola ${r.name}, por favor llene este formulario para su ${nameOf(r.type)}: ${url(r)}`);
           return (
             <>
               {['enviado', 'en_progreso'].includes(r.status) && <IconButton icon={Copy} label="Copiar enlace" onClick={() => navigator.clipboard.writeText(url(r)).then(() => toast.success('Enlace copiado'))} />}
@@ -120,16 +132,17 @@ export function VisaForms() {
           );
         },
         fields: [
-          { key: 'type', label: 'Formulario', type: 'select', required: true, initial: 'DS160', createOnly: true, wide: true, options: Object.entries(VISA_FORMS).map(([value, f]) => ({ value, label: f.name })) },
+          { key: 'type', label: 'Formulario', required: true, initial: 'DS160', createOnly: true, wide: true, from: { resource: 'plantillas', label: (t) => `${t.name}${t.published ? '' : ' (sin publicar)'}` } },
           { key: 'name', label: 'Nombre del cliente', required: true }, { key: 'phone', label: 'WhatsApp' }, { key: 'email', label: 'Correo' },
           { key: 'status', label: 'Estado', type: 'select', initial: 'enviado', options: opts(FORM) }, { key: 'notes', label: 'Notas', type: 'textarea' },
         ],
       }} />
-      <AdminModal open={!!viewing} onClose={() => setViewing(null)} title={viewing?.name} subtitle={viewing ? VISA_FORMS[viewing.type]?.name : ''} maxWidth="max-w-2xl">
-        {viewing && (
+      <AdminModal open={!!viewing} onClose={() => setViewing(null)} title={viewing?.name} subtitle={viewing ? nameOf(viewing.type) : ''} maxWidth="max-w-2xl">
+        {viewing && !spec && <p className="py-8 text-center text-sm" style={{ color: 'var(--a-faint)' }}>Cargando…</p>}
+        {viewing && spec && (
           <div className="admin-print flex flex-col gap-5">
-            {VISA_FORMS[viewing.type].sections.map((s) => (
-              <section key={s.title}>
+            {spec.template.sections.filter((s) => s.fields.length).map((s, i) => (
+              <section key={i}>
                 <h3 className="mb-1.5 text-sm font-bold">{s.title}</h3>
                 <dl className="grid grid-cols-1 gap-x-5 gap-y-1.5 text-[13px] sm:grid-cols-[220px_1fr]">
                   {s.fields.map((f) => <div key={f.key} className="contents"><dt style={{ color: 'var(--a-muted)' }}>{f.label}</dt><dd className="whitespace-pre-wrap font-medium">{viewing.data[f.key] || <span style={{ color: 'var(--a-faint)' }}>Sin respuesta</span>}</dd></div>)}

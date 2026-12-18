@@ -1,19 +1,26 @@
-export interface VisaField { key: string; label: string; type?: 'text' | 'date' | 'textarea' | 'select'; options?: string[]; required?: boolean }
+export type VisaFieldType = 'text' | 'date' | 'textarea' | 'select' | 'yesno';
+export interface VisaField { key: string; label: string; type?: VisaFieldType; options?: string[]; required?: boolean }
 export interface VisaSection { title: string; fields: VisaField[] }
-export interface VisaFormSpec { name: string; sections: VisaSection[]; bring?: string[] }
+export interface VisaFormSpec { name: string; code?: string; flag?: string | null; sections: VisaSection[]; bring?: string[] }
 
-// Las preguntas son las mismas de los formularios de ITMS Plus (Administración de Formularios),
-// ordenadas por pasos para que el cliente las llene desde el celular.
+export const FIELD_TYPES: { value: VisaFieldType; label: string }[] = [
+  { value: 'text', label: 'Texto' }, { value: 'textarea', label: 'Texto largo' }, { value: 'date', label: 'Fecha' },
+  { value: 'yesno', label: 'Sí / No' }, { value: 'select', label: 'Lista de opciones' },
+];
+export const YES_NO_OPTIONS = ['No', 'Sí'];
+
+// Formularios con los que arranca el sistema. Las preguntas son las mismas de ITMS Plus
+// (Administración de Formularios), ordenadas por pasos para llenarlas desde el celular.
+// Después se guardan en la base (FormTemplate) y se editan desde el panel.
 // Recogen los datos que la agencia necesita para llenar el formulario oficial; no lo sustituyen.
 
-const YES_NO = ['No', 'Sí'];
 const SEXO = ['Femenino', 'Masculino'];
 const ESTADO_CIVIL = ['Soltero(a)', 'Casado(a)', 'Unión libre', 'Divorciado(a)', 'Viudo(a)'];
 const t = (key: string, label: string, required = false): VisaField => ({ key, label, required });
 const d = (key: string, label: string, required = false): VisaField => ({ key, label, type: 'date', required });
 const a = (key: string, label: string, required = false): VisaField => ({ key, label, type: 'textarea', required });
 const s = (key: string, label: string, options: string[], required = false): VisaField => ({ key, label, type: 'select', options, required });
-const yn = (key: string, label: string) => s(key, label, YES_NO, true);
+const yn = (key: string, label: string): VisaField => ({ key, label, type: 'yesno', required: true });
 
 // ── DS-160 (Estados Unidos) ──
 const DS160_SEGURIDAD = [
@@ -46,6 +53,8 @@ const DS160_SEGURIDAD = [
 
 const DS160: VisaFormSpec = {
   name: 'Visa de Estados Unidos (DS-160)',
+  code: 'DITAROSTOURS-DS-160',
+  flag: 'us',
   sections: [
     {
       title: 'Datos personales',
@@ -80,7 +89,7 @@ const DS160: VisaFormSpec = {
     {
       title: 'Viaje a Estados Unidos',
       fields: [
-        s('aplicantePrincipal', '¿Es usted el aplicante principal?', YES_NO, true), d('llegada', 'Fecha de viaje a los EE. UU.'),
+        yn('aplicantePrincipal', '¿Es usted el aplicante principal?'), d('llegada', 'Fecha de viaje a los EE. UU.'),
         t('hospedajeNombre', 'Nombre de la persona donde se hospedará'), t('hospedajeTelefono', 'Teléfono de la persona donde se ubicará'),
         t('hospedajeVinculo', 'Vínculo con esa persona'), t('duracion', 'Tiempo que piensa durar en los EE. UU.', true),
         a('hospedajeDireccion', 'Dirección donde se quedará en los EE. UU.'), t('hospedajeEstado', 'Estado'), t('hospedajeCodigo', 'Código postal'),
@@ -91,10 +100,10 @@ const DS160: VisaFormSpec = {
     {
       title: 'Viajes y visas anteriores',
       fields: [
-        s('estuvoEEUU', '¿Ha estado en los EE. UU.?', YES_NO, true),
+        yn('estuvoEEUU', '¿Ha estado en los EE. UU.?'),
         a('visaAnterior', '¿Le han dado visa alguna vez? Si es así, fecha de expedición, vencimiento y número de la visa (8 dígitos)'),
         a('visaNegada', '¿Le han negado o retirado la visa alguna vez? Si es así, explique por qué'),
-        s('renovando', '¿Está renovando la visa?', YES_NO, true),
+        yn('renovando', '¿Está renovando la visa?'),
         a('viajesEEUU', 'Últimos 5 viajes a EE. UU.: fecha de entrada y salida y cantidad de días'),
         a('paises', 'Países visitados antes y fechas de viaje'),
       ],
@@ -110,8 +119,8 @@ const DS160: VisaFormSpec = {
     {
       title: 'Familia',
       fields: [
-        t('padre', 'Nombre del padre'), d('padreNacimiento', 'Fecha de nacimiento del padre'), s('padreEEUU', '¿Está su padre en los EE. UU.?', YES_NO),
-        t('madre', 'Nombre de la madre'), d('madreNacimiento', 'Fecha de nacimiento de la madre'), s('madreEEUU', '¿Está su madre en los EE. UU.?', YES_NO),
+        t('padre', 'Nombre del padre'), d('padreNacimiento', 'Fecha de nacimiento del padre'), ({ key: 'padreEEUU', label: '¿Está su padre en los EE. UU.?', type: 'yesno' }),
+        t('madre', 'Nombre de la madre'), d('madreNacimiento', 'Fecha de nacimiento de la madre'), ({ key: 'madreEEUU', label: '¿Está su madre en los EE. UU.?', type: 'yesno' }),
         a('conyuge', 'Si está casado(a), divorciado(a), en unión libre o viudo(a): nombres, apellidos, cédula, fecha y lugar de nacimiento de su pareja'),
         a('familiaresEEUU', '¿Tiene padre, hijo(a), hermano(a), esposo(a) o prometido(a) en los EE. UU.? Nombre, dirección, teléfono y si es ciudadano o residente'),
         a('otrosParientesEEUU', '¿Tiene algún otro pariente en los EE. UU.? (tío, primo, etc.)'),
@@ -128,7 +137,7 @@ const DS160: VisaFormSpec = {
     {
       title: 'Trabajos anteriores y estudiantes',
       fields: [
-        s('otroTrabajo', 'En los últimos 5 años, ¿trabajó en un lugar diferente al actual?', YES_NO),
+        ({ key: 'otroTrabajo', label: 'En los últimos 5 años, ¿trabajó en un lugar diferente al actual?', type: 'yesno' }),
         t('trabajoAnteriorFechas', 'Fecha de inicio y salida'), t('trabajoAnteriorCargo', 'Cargo que desempeñaba'),
         t('trabajoAnteriorEmpresa', 'Nombre de la empresa'), a('trabajoAnteriorDescripcion', 'Describa el cargo'),
         t('trabajoAnteriorSueldo', 'Sueldo'), t('trabajoAnteriorJefe', 'Nombre del jefe inmediato'),
@@ -150,6 +159,8 @@ const DS160: VisaFormSpec = {
 // ── Schengen (Europa) ──
 const SCHENGEN: VisaFormSpec = {
   name: 'Visa Schengen (Europa)',
+  code: 'DITAROSTOURS-PASAPORTE-EUROPEO',
+  flag: 'eu',
   sections: [
     {
       title: 'Información del aplicante',
@@ -195,7 +206,7 @@ const SCHENGEN: VisaFormSpec = {
         t('paisPrincipal', 'Estado miembro de destino principal (y otros, si procede)', true), t('primerPais', 'Estado miembro de primera entrada', true),
         s('entradas', 'Número de entradas que solicita', ['Una', 'Dos', 'Múltiples'], true),
         d('llegada', 'Fecha prevista de llegada al espacio Schengen', true), d('salida', 'Fecha prevista de salida del espacio Schengen', true),
-        s('huellas', '¿Le tomaron huellas dactilares antes para una visa Schengen?', YES_NO, true),
+        yn('huellas', '¿Le tomaron huellas dactilares antes para una visa Schengen?'),
         t('permisoDestinoFinal', 'Permiso de entrada al país de destino final, si ha lugar'),
       ],
     },
@@ -217,6 +228,8 @@ const SCHENGEN: VisaFormSpec = {
 // ── Canadá ──
 const CANADA: VisaFormSpec = {
   name: 'Visa de Canadá',
+  code: 'DITAROSTOURS-VISA-CANADA',
+  flag: 'ca',
   sections: [
     {
       title: 'Datos generales',
@@ -259,7 +272,7 @@ const CANADA: VisaFormSpec = {
     {
       title: 'Servicio militar y gobierno',
       fields: [
-        s('servicioMilitar', '¿Es o ha sido militar, o ha estado en un servicio de seguridad, la policía o la defensa civil?', YES_NO, true),
+        yn('servicioMilitar', '¿Es o ha sido militar, o ha estado en un servicio de seguridad, la policía o la defensa civil?'),
         t('servicioLugar', 'Lugar (provincia) donde estuvo en esos servicios'), t('servicioFechas', 'Fecha de inicio y de término'),
         a('cargoGobierno', '¿Tiene un cargo en el gobierno? Cargo, fechas, departamento y actividad'),
       ],
@@ -268,8 +281,8 @@ const CANADA: VisaFormSpec = {
       title: 'Viajes y visas',
       fields: [
         a('viajes', 'Últimos 5 viajes en los últimos 8 años: países, fecha de entrada y salida, y motivo de cada viaje'),
-        s('visaEEUU', '¿Tiene visa americana?', YES_NO, true), s('visaNegadaEEUU', '¿Le han negado la visa de EE. UU.?', YES_NO, true),
-        s('visaCanadaAntes', '¿Ha tenido visa de Canadá?', YES_NO, true), t('visaCanadaFechas', 'Fecha de inicio y vencimiento de esa visa'),
+        yn('visaEEUU', '¿Tiene visa americana?'), yn('visaNegadaEEUU', '¿Le han negado la visa de EE. UU.?'),
+        yn('visaCanadaAntes', '¿Ha tenido visa de Canadá?'), t('visaCanadaFechas', 'Fecha de inicio y vencimiento de esa visa'),
         t('canadaEntradas', 'Fechas de entrada y salida de Canadá'),
         t('motivo', 'Motivo de esta visa a Canadá', true), t('hospedaje', 'Nombre de la persona u hotel que va a visitar', true),
         a('hospedajeDireccion', 'Dirección y teléfono del lugar que va a visitar', true),
@@ -289,4 +302,51 @@ const CANADA: VisaFormSpec = {
   ],
 };
 
-export const VISA_FORMS: Record<string, VisaFormSpec> = { DS160, SCHENGEN, CANADA };
+export const DEFAULT_FORMS: Record<string, VisaFormSpec> = { DS160, SCHENGEN, CANADA };
+
+const KEY = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/**
+ * Limpia lo que llega del editor: solo pasan secciones y preguntas bien formadas.
+ * Cada pregunta conserva su clave para no perder las respuestas ya guardadas.
+ */
+export function normalizeSections(input: unknown, newKey: () => string): VisaSection[] {
+  if (!Array.isArray(input)) throw new Error('El formulario no tiene secciones');
+  if (input.length > 40) throw new Error('Máximo 40 secciones');
+  const used = new Set<string>();
+  let total = 0;
+  const sections = input.map((raw, i) => {
+    const sec = (raw ?? {}) as { title?: unknown; fields?: unknown };
+    const title = text(sec.title, 150);
+    if (!title) throw new Error(`La sección ${i + 1} no tiene título`);
+    const fields = (Array.isArray(sec.fields) ? sec.fields : []).map((rf, j) => {
+      const f = (rf ?? {}) as Record<string, unknown>;
+      const label = String(f.label ?? '').trim().slice(0, 1000);
+      if (!label) throw new Error(`La pregunta ${j + 1} de "${title}" está vacía`);
+      const type = (FIELD_TYPES.some((t) => t.value === f.type) ? f.type : 'text') as VisaFieldType;
+      let key = typeof f.key === 'string' && KEY.test(f.key) ? f.key : newKey();
+      while (used.has(key)) key = newKey();
+      used.add(key);
+      const field: VisaField = { key, label, type };
+      if (f.required === true) field.required = true;
+      if (type === 'select') {
+        const options = (Array.isArray(f.options) ? f.options : []).map((o) => text(o, 150)).filter(Boolean).slice(0, 50);
+        if (!options.length) throw new Error(`La pregunta "${label.slice(0, 40)}" necesita opciones`);
+        field.options = Array.from(new Set(options));
+      }
+      return field;
+    });
+    total += fields.length;
+    return { title, fields };
+  });
+  if (total > 600) throw new Error('Máximo 600 preguntas por formulario');
+  return sections;
+}
+
+export function normalizeBring(input: unknown): string[] {
+  return (Array.isArray(input) ? input : []).map((x) => text(x, 300)).filter(Boolean).slice(0, 50);
+}
+
+/** Opciones que se muestran para una pregunta de lista o de sí/no. */
+export const optionsOf = (f: VisaField) => (f.type === 'yesno' ? YES_NO_OPTIONS : f.options ?? []);

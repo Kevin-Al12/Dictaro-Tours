@@ -1,7 +1,7 @@
 import {
   Home, CalendarCheck, Plane, FileText, Receipt, Landmark, Users, Package, Settings, KanbanSquare, CalendarDays, Ticket, BarChart3, Building2,
   ShieldCheck, Stamp, ClipboardList, MapPinned, Grid3X3, FileSignature, UserSearch, PieChart, ShoppingCart, Boxes, Truck, Wallet, HandCoins,
-  MessageCircle, Percent, Hash, DollarSign, ListTodo, Upload, Umbrella, type LucideIcon,
+  MessageCircle, Percent, Hash, DollarSign, ListTodo, Upload, Umbrella, ListChecks, type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@/lib/adminRoleConstants';
 
@@ -34,6 +34,7 @@ export const SECTIONS: Section[] = [
   { id: 'plans', slug: 'planes', label: 'Planes de seguro', icon: Umbrella, group: 'Seguros y visas', kinds: A },
   { id: 'advisories', slug: 'asesorias', label: 'Asesorías y citas', icon: ClipboardList, group: 'Seguros y visas', kinds: A },
   { id: 'visaforms', slug: 'formularios', label: 'Formularios de visa', icon: Stamp, group: 'Seguros y visas', kinds: A },
+  { id: 'formtemplates', slug: 'administrar-formularios', label: 'Administrar formularios', icon: ListChecks, group: 'Seguros y visas', kinds: A },
 
   { id: 'contracts', slug: 'contratos', label: 'Contratos y cuotas', icon: FileSignature, group: 'Solares', kinds: R },
   { id: 'lots', slug: 'solares', label: 'Solares', icon: Grid3X3, group: 'Solares', kinds: R },

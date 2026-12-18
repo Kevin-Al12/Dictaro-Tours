@@ -3,6 +3,7 @@ import { requirePermission, requireSession } from '@/lib/adminRoles';
 import { AppError, handle, ok } from '@/lib/services/errors';
 import { listRecords, saveRecord } from '@/lib/services/records';
 import { RESOURCES } from '@/lib/resources';
+import { ensureTemplates } from '@/lib/formTemplates';
 
 type Ctx = { params: { resource: string } };
 
@@ -12,6 +13,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   if (!auth.ok) return auth.response;
   return handle(async () => {
     if (!r) throw new AppError('Sección no encontrada', 404);
+    if (params.resource === 'plantillas') await ensureTemplates(auth.companyId);
     return ok(await listRecords(r, params.resource, auth.companyId, req.nextUrl.searchParams));
   });
 }

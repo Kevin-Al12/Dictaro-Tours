@@ -657,10 +657,27 @@ model Advisory {
   clientId      String
 }
 
+// Plantilla de un formulario de visa: sus secciones y preguntas se editan desde el panel.
+model FormTemplate {
+  id        String   @id @default(cuid())
+  companyId String   @default("agencia")
+  code      String // código que se ve, como en ITMS Plus: DITAROSTOURS-DS-160
+  name      String
+  flag      String? // bandera que se muestra: us, eu, ca, mx, gb, es
+  published Boolean  @default(true) // si no está publicado, el enlace general no recibe solicitudes
+  sections  Json // [{ title, fields: [{ key, label, type, options, required }] }]
+  bring     Json // documentos para traer en físico
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, code])
+}
+
 model VisaForm {
   id          String    @id @default(cuid())
   companyId   String    @default("agencia")
-  type        String // DS160 | SCHENGEN | CANADA
+  type        String // id de la plantilla (FormTemplate): DS160, SCHENGEN, CANADA u otra creada en el panel
   token       String    @unique
   name        String
   phone       String?

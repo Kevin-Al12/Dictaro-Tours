@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { VISA_FORMS } from '@/lib/visaForms';
+import { fieldsOf, getTemplate } from '@/lib/formTemplates';
+import { optionsOf } from '@/lib/visaForms';
 import { AppError, handle, ok } from '@/lib/services/errors';
 
 type Ctx = { params: { token: string } };
@@ -17,7 +18,8 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   return handle(async () => {
     const f = await find(params.token);
     const open = OPEN.includes(f.status);
-    return ok({ type: f.type, name: f.name, open, data: open ? f.data : {} });
+    const t = await getTemplate(f.type);
+    return ok({ name: f.name, open, data: open ? f.data : {}, form: { name: t.name, flag: t.flag, sections: t.sections.filter((s) => s.fields.length), bring: t.bring } });
   });
 }
 
@@ -26,11 +28,15 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     const f = await find(params.token);
     if (!OPEN.includes(f.status)) throw new AppError('Este formulario ya fue enviado');
     const body = await req.json();
-    const fields = VISA_FORMS[f.type].sections.flatMap((s) => s.fields);
-    const data = Object.fromEntries(fields.map((x) => [x.key, String(body.data?.[x.key] ?? '').slice(0, 2000)]).filter(([, v]) => v));
+    const fields = fieldsOf(await getTemplate(f.type));
+    const data = Object.fromEntries(fields.map((x) => {
+      const v = String(body.data?.[x.key] ?? '').slice(0, 2000);
+      // En las preguntas de lista solo vale una de las opciones.
+      return [x.key, (x.type === 'select' || x.type === 'yesno') && v && !optionsOf(x).includes(v) ? '' : v];
+    }).filter(([, v]) => v));
     if (body.submit) {
       const missing = fields.filter((x) => x.required && !data[x.key]);
-      if (missing.length) throw new AppError(`Falta: ${missing.slice(0, 3).map((x) => x.label).join(', ')}${missing.length > 3 ? '…' : ''}`);
+      if (missing.length) throw new AppError(`Falta: ${missing.slice(0, 3).map((x) => x.label.slice(0, 60)).join(', ')}${missing.length > 3 ? '…' : ''}`);
       if (!body.consent) throw new AppError('Debes autorizar el uso de tus datos');
     }
     await prisma.visaForm.update({ where: { id: f.id }, data: { data, status: body.submit ? 'completado' : 'en_progreso', submittedAt: body.submit ? new Date() : null } });

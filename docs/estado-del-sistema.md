@@ -20,7 +20,7 @@ Se entra con el usuario de siempre. `npm run build && npm run probar` revisa los
 | Parte | Pantallas |
 | --- | --- |
 | Común a las tres | Clientes y documentos, facturas con NCF, notas de crédito, recibos aplicados, cobros, caja, gastos, 606/607/608, secuencias, tasa, calendario, avisos por WhatsApp, reportes, usuarios y roles, bitácora, importador |
-| D'Itaros Tours | Ventas, reservas, destinos, cotizaciones, vouchers, seguros, asesorías, formularios de visa, comisiones |
+| D'Itaros Tours | Ventas, reservas, destinos, cotizaciones, vouchers, seguros, asesorías, formularios de visa (las preguntas se editan en "Administrar formularios"), comisiones |
 | Bienes Raíces | Proyectos, solares, prospectos, contratos y cuotas, mora, estado de cuenta, firma por enlace, informe de accionistas |
 | Agua La Castellana | Venta rápida, inventario, botellones prestados, rutas, clientes por ruta |
 
@@ -37,5 +37,6 @@ Las tres empresas están en **modo prueba**: los NCF son de ensayo y las factura
 
 - `src/components/admin/base`: piezas comunes. `nucleo`: pantallas compartidas. `agencia`, `bienes-raices` y `agua`: lo de cada negocio. `nav.ts`: el menú.
 - `src/styles/admin`: los estilos, separados por tema.
+- Formularios de visa: las preguntas viven en la base (`FormTemplate`); DS-160, Schengen y Canadá se crean solos la primera vez desde `src/lib/visaForms.ts`. Enlace general: `/formularios/inicio/<id>`.
 - `src/lib/services`: reglas de facturas, recibos y contratos. `src/lib/resources.ts`: secciones simples de lista y formulario.
 - Dirección de cada pantalla: `/admin/<empresa>/<sección>`. La API recibe la empresa en la cabecera `x-empresa` y revisa empresa y rol en el servidor.

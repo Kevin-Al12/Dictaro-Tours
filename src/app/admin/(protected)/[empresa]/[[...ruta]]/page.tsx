@@ -41,6 +41,7 @@ const AGENCIA: Record<string, ComponentType> = {
   plans: load(() => import('@/components/admin/agencia/secciones').then((m) => ({ default: m.Plans }))),
   advisories: load(() => import('@/components/admin/agencia/secciones').then((m) => ({ default: m.Advisories }))),
   visaforms: load(() => import('@/components/admin/agencia/secciones').then((m) => ({ default: m.VisaForms }))),
+  formtemplates: load(() => import('@/components/admin/agencia/FormTemplatesPanel')),
 };
 
 const INMUEBLES: Record<string, ComponentType> = {

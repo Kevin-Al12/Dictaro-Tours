@@ -81,6 +81,11 @@ export const RESOURCES: Record<string, Resource> = {
     model: 'visaForm', write: ['ventas'], search: ['name', 'phone', 'email'], orderBy: { createdAt: 'desc' }, filters: ['status', 'type'],
     fields: { type: req('el formulario'), name: req('el nombre'), phone: str, email: str, status: str, notes: str }, audit: 'formulario de visa', label: 'name',
   },
+  // Solo para elegir el formulario al enviarlo; las preguntas se editan en /api/admin/form-templates.
+  plantillas: {
+    model: 'formTemplate', read: ['ventas', 'config'], write: ['config'], noDelete: true, search: ['name', 'code'], orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],
+    fields: {},
+  },
   rutas: {
     model: 'waterRoute', write: ['catalogo'], search: ['name', 'driver'], orderBy: { name: 'asc' }, include: { customers: { select: { id: true } } },
     fields: { name: req('el nombre'), day: str, driver: str, notes: str }, audit: 'ruta', label: 'name',
